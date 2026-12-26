@@ -8,7 +8,7 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "^7.4|^8.0",
+        "php": ">=8.2.35 <9.0",
         "arcanedev/log-viewer": "8.x",
         "codedungeon/phpunit-result-printer": "^0.30.1",
         "darkghosthunter/laraguard": "^3.0",
@@ -91,6 +91,7 @@
             "composer cache-all"
         ],
         "test": "@php artisan test --parallel",
+        "audit": "@composer audit --locked --no-interaction",
         "test-coverage": "vendor/bin/phpunit --coverage-html coverage",
         "format": "vendor/bin/php-cs-fixer fix --allow-risky=yes"
     },

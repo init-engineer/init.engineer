@@ -3,7 +3,7 @@ version: 2
 jobs:
   build:
     docker:
-      - image: circleci/php:7.4-node-browsers
+      - image: cimg/php:8.3-node
     working_directory: ~/laravel-boilerplate
     steps:
       - checkout
@@ -17,6 +17,7 @@ jobs:
             - composer-v1-{{ checksum "composer.lock" }}
             - composer-v1-
       - run: composer install -n --prefer-dist
+      - run: composer audit --no-interaction
       - save_cache:
           key: composer-v1-{{ checksum "composer.lock" }}
           paths:

@@ -1,0 +1,23 @@
+; PHP security baseline for PHP2Shell-related request lifecycle risks.
+; Apply this as an administrator-controlled php.ini/FPM configuration, not via
+; .user.ini or ini_set(), then restart every PHP worker.
+
+; This feature is not required by this application and is an early request
+; parsing surface referenced by the PHP security advisories.
+session.upload_progress.enabled = 0
+
+; Keep multipart requests bounded at both PHP and the reverse proxy.
+post_max_size = 32M
+upload_max_filesize = 30M
+max_file_uploads = 20
+max_input_vars = 1000
+max_input_nesting_level = 64
+
+; Do not expose diagnostics to clients.
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+
+; Keep this value aligned with the application's real workload. Do not use a
+; finite value as a substitute for upgrading PHP to a patched release.
+; memory_limit = 256M
