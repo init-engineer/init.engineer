@@ -1,35 +1,40 @@
-version: 2
+version: 2.1
 
-jobs:
-  build:
+executors:
+  php:
     docker:
       - image: cimg/php:8.3-node
-    working_directory: ~/laravel-boilerplate
+
+jobs:
+  audit:
+    executor: php
     steps:
       - checkout
-      - run: sudo apt install -y libsqlite3-dev zlib1g-dev
-      - run: sudo docker-php-ext-install zip
-      - run: sudo apt-get install -y libpng-dev
-      - run: sudo docker-php-ext-install gd
-      - run: sudo composer self-update
+      - run: composer audit --locked --no-interaction --no-plugins
+
+  build:
+    executor: php
+    steps:
+      - checkout
+      - run: composer validate --strict
+      - run: composer check-platform-reqs --lock
       - restore_cache:
           keys:
-            - composer-v1-{{ checksum "composer.lock" }}
-            - composer-v1-
-      - run: composer install -n --prefer-dist
-      - run: composer audit --no-interaction
-      - save_cache:
-          key: composer-v1-{{ checksum "composer.lock" }}
-          paths:
-            - vendor
-      - restore_cache:
-          keys:
-            - node-v1-{{ checksum "package.json" }}
-            - node-v1-
-      - save_cache:
-          key: node-v1-{{ checksum "package.json" }}
-          paths:
-            - node_modules
+            - composer-v2-{{ checksum "composer.lock" }}
       - run: cp .env.example .env
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: php deploy/check-php.php
+      - save_cache:
+          key: composer-v2-{{ checksum "composer.lock" }}
+          paths:
+            - ~/.cache/composer/files
+      - run: npm ci
+      - run: npm run production
       - run: php artisan key:generate
-      - run: ./vendor/bin/phpunit
+      - run: vendor/bin/phpunit
+
+workflows:
+  tests:
+    jobs:
+      - audit
+      - build
