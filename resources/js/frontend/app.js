@@ -1,38 +1,52 @@
-/**
- * First we will load all of this project's JavaScript dependencies which
- * includes Vue and other libraries. It is a great starting point when
- * building robust, powerful web applications using Vue and Laravel.
- */
-
 require('../bootstrap');
 require('../plugins');
 
-import Vue from 'vue';
-import 'livewire-vue';
+import { createApp, defineAsyncComponent } from 'vue';
 
-window.Vue = Vue;
+// Only mount precompiled components. Blade output is never a Vue template.
+const components = {
+    'theme-switch': require('./components/home/ThemeSwitch.vue').default,
+    'create-companie': defineAsyncComponent(() => import(/* webpackChunkName: 'create-companie' */ './components/companie/CreateCompanie.vue')),
+    'kohlrabi-computer': defineAsyncComponent(() => import(/* webpackChunkName: 'kohlrabi-computer' */ './components/tools/kohlrabi/KohlrabiComputer.vue')),
+    'fortunes-switch': defineAsyncComponent(() => import(/* webpackChunkName: 'fortunes-switch' */ './components/tools/fortunes/FortunesSwitch.vue')),
+    'publish-article': defineAsyncComponent(() => import(/* webpackChunkName: 'publish-article' */ './components/social/PublishArticle.vue')),
+    'publish-picture': defineAsyncComponent(() => import(/* webpackChunkName: 'publish-picture' */ './components/social/PublishPicture.vue')),
+    'card-tag-list': defineAsyncComponent(() => import(/* webpackChunkName: 'card-tag-list' */ './components/social/CardTagList.vue')),
+    'comments-list': defineAsyncComponent(() => import(/* webpackChunkName: 'comments-list' */ './components/social/CommentsList.vue')),
+    'comments-reply': defineAsyncComponent(() => import(/* webpackChunkName: 'comments-reply' */ './components/social/CommentsReply.vue')),
+    'gallery-slideshow': defineAsyncComponent(() => import(/* webpackChunkName: 'gallery-slideshow' */ './components/social/GallerySlideshow.vue')),
+    'admin-review-button': defineAsyncComponent(() => import(/* webpackChunkName: 'admin-review-button' */ './components/social/AdminReviewButton.vue')),
+    'review-button': defineAsyncComponent(() => import(/* webpackChunkName: 'review-button' */ './components/social/ReviewButton.vue')),
+};
+const selector = Object.keys(components).join(',');
+const apps = new WeakMap();
 
-/**
- * The following block of code may be used to automatically register your
- * Vue components. It will recursively scan this directory for the Vue
- * components and automatically register them with their "basename".
- *
- * Eg. ./components/ExampleComponent.vue -> <example-component></example-component>
- */
+function visitComponents(root, callback) {
+    if (root.matches?.(selector)) callback(root);
+    root.querySelectorAll?.(selector).forEach(callback);
+}
 
-const files = require.context('./', true, /\.vue$/i)
-files.keys().map(key => Vue.component(key.split('/').pop().split('.')[0], files(key).default))
+function mountComponent(el) {
+    if (apps.has(el)) return;
+    const props = {};
+    for (const key of ['src', 'name', 'picture', 'image-class', 'image-style']) {
+        if (el.hasAttribute(key)) props[key] = el.getAttribute(key);
+    }
+    for (const key of ['cid', 'width', 'height']) {
+        if (el.hasAttribute(key)) props[key] = Number(el.getAttribute(key));
+    }
+    const app = createApp(components[el.localName], props);
+    apps.set(el, app);
+    app.mount(el);
+}
 
-// Vue.component('example-component', require('./components/ExampleComponent.vue').default);
-
-/**
- * Next, we will create a fresh Vue application instance and attach it to
- * the page. Then, you may begin adding components to this application
- * or customize the JavaScript scaffolding to fit your unique needs.
- */
-
-const app = new Vue({
-    el: '#app',
+visitComponents(document, mountComponent);
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('morph.added', ({ el }) => visitComponents(el, mountComponent));
+    window.Livewire.hook('morph.removing', ({ el }) => visitComponents(el, node => {
+        apps.get(node)?.unmount();
+        apps.delete(node);
+    }));
 });
 
 /**
@@ -42,7 +56,7 @@ const app = new Vue({
 import Typed from 'typed.js';
 window.Typed = Typed;
 
-new Typed('#typed', {
+if (document.querySelector('#typed')) new Typed('#typed', {
     /**
      * @property {array} strings strings to be typed
      * @property {string} stringsElement ID of element containing string children

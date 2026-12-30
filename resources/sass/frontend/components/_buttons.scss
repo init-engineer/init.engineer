@@ -393,7 +393,7 @@ button {
         &.active {
             color: var(--color-light) !important;
             background-color: var(--color-dark) !important;
-            // background-image: url("../../../../public/img/frontend/background/animated-rainbow.gif");
+            // background-image: url("/img/frontend/background/animated-rainbow.gif");
         }
     }
 
@@ -409,7 +409,7 @@ button {
 
     &.btn-rainbow {
         color: white;
-        background-image: url("../../../../public/img/frontend/background/animated-rainbow.gif");
+        background-image: url("/img/frontend/background/animated-rainbow.gif");
 
         &:active {
             color: darkgrey;

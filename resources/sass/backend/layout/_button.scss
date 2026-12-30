@@ -1,3 +1,6 @@
+@use 'sass:color';
+@use 'sass:math';
+
 label {
     display: flex;
     cursor: pointer;
@@ -14,7 +17,7 @@ label {
         position: absolute;
         left: -9999px;
         &:checked + span {
-            background-color: mix(#ffffff, #00005c, 84%);
+            background-color: color.mix(#ffffff, #00005c, 84%);
             &:before {
                 box-shadow: inset 0 0 0 0.4375em #00005c;
             }
@@ -27,7 +30,7 @@ label {
         border-radius: 99em; // or something higher...
         transition: 0.25s ease;
         &:hover {
-            background-color: mix(#ffffff, #00005c, 84%);
+            background-color: color.mix(#ffffff, #00005c, 84%);
         }
         &:before {
             display: flex;
@@ -57,7 +60,7 @@ $duration: 0.4s;
         height: 0;
     }
     100% {
-        height: $checkbox-height / 2;
+        height: math.div($checkbox-height, 2);
     }
 }
 
@@ -66,7 +69,7 @@ $duration: 0.4s;
         height: 0;
     }
     100% {
-        height: $checkbox-height / 2;
+        height: math.div($checkbox-height, 2);
     }
 }
 
@@ -75,7 +78,7 @@ $duration: 0.4s;
         height: 0;
     }
     100% {
-        height: $checkbox-height / 2;
+        height: math.div($checkbox-height, 2);
     }
 }
 
@@ -128,10 +131,10 @@ input[type="checkbox"] {
     -moz-box-sizing: border-box;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
-    -moz-transition: border-color ease $duration / 2;
-    -o-transition: border-color ease $duration / 2;
-    -webkit-transition: border-color ease $duration / 2;
-    transition: border-color ease $duration / 2;
+    -moz-transition: border-color ease math.div($duration, 2);
+    -o-transition: border-color ease math.div($duration, 2);
+    -webkit-transition: border-color ease math.div($duration, 2);
+    transition: border-color ease math.div($duration, 2);
     cursor: pointer;
 
     &::before,
@@ -187,10 +190,10 @@ input[type="checkbox"]:checked + .check-box,
 
     &::after {
         height: $checkbox-height * 0.5;
-        -moz-animation: dothabottomcheck $duration / 2 ease 0s forwards;
-        -o-animation: dothabottomcheck $duration / 2 ease 0s forwards;
-        -webkit-animation: dothabottomcheck $duration / 2 ease 0s forwards;
-        animation: dothabottomcheck $duration / 2 ease 0s forwards;
+        -moz-animation: dothabottomcheck math.div($duration, 2) ease 0s forwards;
+        -o-animation: dothabottomcheck math.div($duration, 2) ease 0s forwards;
+        -webkit-animation: dothabottomcheck math.div($duration, 2) ease 0s forwards;
+        animation: dothabottomcheck math.div($duration, 2) ease 0s forwards;
     }
 
     &::before {

@@ -23,12 +23,14 @@
 </template>
 
 <script>
+import FortunesWiki from "./FortunesWiki.vue";
 import FortunesTools from "./FortunesTools.vue";
 
 export default {
   name: "FortunesSwitch",
   components: {
     FortunesTools,
+    FortunesWiki,
   },
   data() {
     return {

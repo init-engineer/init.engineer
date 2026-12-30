@@ -77,6 +77,18 @@ class UpgradeSecurityTest extends TestCase
         $this->get('/login?redirect=%2Fcards')->assertSessionHas('url.intended', '/cards');
     }
 
+    public function test_guest_can_return_to_the_published_card_after_login(): void
+    {
+        $user = User::factory()->user()->create(['password' => 'secret']);
+        $path = route('frontend.social.cards.show', ['id' => 1], false);
+        $login = route('frontend.auth.login', ['redirect' => $path]);
+
+        $this->get($path)->assertOk()->assertSee($login);
+        $this->get($login)->assertOk()->assertSessionHas('url.intended', $path);
+        $this->post('/login', ['email' => $user->email, 'password' => 'secret'])
+            ->assertRedirect($path)->assertSessionMissing('url.intended');
+    }
+
     public function test_monitoring_ui_and_api_require_their_existing_privileges(): void
     {
         $paths = ['/monitor/jobs', '/admin/log-viewer', '/admin/log-viewer/api/files'];

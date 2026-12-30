@@ -402,6 +402,7 @@
 </template>
 
 <script>
+import Predictor from "./predictions";
 import PieChart from "./KohlrabiPieChart.vue";
 import AreaChart from "./KohlrabiAreaChart.vue";
 

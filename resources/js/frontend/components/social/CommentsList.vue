@@ -42,7 +42,8 @@
       <!-- 可以瀏覽更多留言 -->
       <button
         class="btn btn-info"
-        v-if="last_page !== null && meta.current_page < meta.last_page"
+        v-if="meta.last_page !== null && meta.current_page < meta.last_page"
+        :disabled="nextLoading"
         @click="nextPage()"
       >
         <div v-if="!nextLoading">瀏覽更多留言</div>
@@ -56,7 +57,7 @@
         </div>
       </button>
       <!-- 無法瀏覽更多留言 -->
-      <h4 v-if="last_page !== null && meta.current_page === meta.last_page">
+      <h4 v-if="meta.last_page !== null && meta.current_page === meta.last_page">
         目前沒有更多留言了
       </h4>
     </div>
@@ -113,3 +114,10 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.media-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

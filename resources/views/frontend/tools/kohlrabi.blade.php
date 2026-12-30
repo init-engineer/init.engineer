@@ -28,7 +28,3 @@
     </div>
     <!--container-->
 @endsection
-
-@push('before-scripts')
-    <script src="/js/animal/kohlrabi/predictions.min.js?date=20200507"></script>
-@endpush

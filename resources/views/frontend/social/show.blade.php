@@ -43,7 +43,7 @@
             <div class="col-md-8">
                 @if ($cards->isActive())
                     {{-- 社群連結 --}}
-                    <card-tag-list :cid="{{ $cards->id }}"></card-tag-list>
+                    <card-tag-list cid="{{ $cards->id }}"></card-tag-list>
                 @endif
 
                 {{-- 文章主體 --}}
@@ -67,8 +67,8 @@
                     </div>
 
                     {{-- 圖片預覽 --}}
-                    <gallery-slideshow _style="max-height: 360px; border-radius: 0px;" _class="card-img-top"
-                        :height="360" src="{{ $cards->getPicture() }}">
+                    <gallery-slideshow image-style="max-height: 360px; border-radius: 0px;" image-class="card-img-top"
+                        height="360" src="{{ $cards->getPicture() }}">
                     </gallery-slideshow>
 
                     {{-- 文章內容 --}}
@@ -162,15 +162,15 @@
                                     </div>
                                     <div class="buttons text-right my-2">
                                         <x-utils.link :href="route('frontend.auth.login', [
-                                            'redirect' => route('frontend.social.cards.show', ['id' => $cards->id]),
+                                            'redirect' => route('frontend.social.cards.show', ['id' => $cards->id], false),
                                         ])" :text="__('Login')" class="btn btn-info btn-lg" />
                                     </div>
                                 </div>
                             @else
                                 <comments-reply name="{{ $logged_in_user->name }}" picture="{{ $logged_in_user->avatar }}"
-                                    :cid="{{ $cards->id }}"></comments-reply>
+                                    cid="{{ $cards->id }}"></comments-reply>
                             @endguest
-                            <comments-list :cid="{{ $cards->id }}"></comments-list>
+                            <comments-list cid="{{ $cards->id }}"></comments-list>
                         </div>
                     @endif
                 </div>

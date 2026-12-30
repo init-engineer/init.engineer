@@ -1,77 +1,29 @@
 <template>
   <div>
-    <img
-      v-for="(image, i) in images"
-      v-bind:key="i"
-      :class="_class"
-      :style="_style"
-      :src="image"
-      :width="width"
-      :height="height"
-      @click="index = i"
-    />
-    <vue-gallery-slideshow
-      :images="images"
-      :index="index"
-      @close="index = null"
-    />
+    <img :class="imageClass" :style="imageStyle" :src="src" :width="width" :height="height"
+         alt="放大檢視投稿圖片" role="button" tabindex="0" @click="$refs.preview.showModal()"
+         @keydown.enter="$refs.preview.showModal()" @keydown.space.prevent="$refs.preview.showModal()" />
+    <dialog ref="preview" aria-label="投稿圖片" @click="$refs.preview.close()">
+      <button type="button" class="close" aria-label="關閉">&times;</button>
+      <img :src="src" alt="投稿圖片" />
+    </dialog>
   </div>
 </template>
 
-<script>
-import VueGallerySlideshow from "vue-gallery-slideshow";
-
-export default {
-  name: "GallerySlideshow",
-  components: {
-    VueGallerySlideshow,
-  },
-  props: {
-    src: {
-      type: String,
-      required: true,
-    },
-    width: {
-      type: Number,
-      required: false,
-      default: 100,
-    },
-    height: {
-      type: Number,
-      required: false,
-      default: 100,
-    },
-    _class: {
-      type: String,
-      required: false,
-      defalut: "img-fluid rounded",
-    },
-    _style: {
-      type: String,
-      required: false,
-      defalut: "",
-    },
-  },
-  data() {
-    return {
-      images: [],
-      index: null,
-    };
-  },
-  mounted() {
-    this.images.push(this.src);
-  },
-};
+<script setup>
+defineProps({
+  src: { type: String, required: true },
+  width: { type: Number, default: 100 },
+  height: { type: Number, default: 100 },
+  imageClass: { type: String, default: 'img-fluid rounded' },
+  imageStyle: { type: String, default: '' },
+});
 </script>
 
-<style>
-img {
-  object-fit: cover;
-  max-width: 100vw;
-  max-height: 100vh;
-}
-.vgs__container {
-  margin: 0.5rem auto 0.5rem !important;
-  height: auto !important;
-}
+<style scoped>
+img { object-fit: cover; cursor: pointer; }
+dialog { border: 0; padding: 0; background: transparent; }
+dialog img { max-width: 90vw; max-height: 90vh; }
+dialog::backdrop { background: rgba(0, 0, 0, .8); }
+dialog button { position: absolute; right: 0; padding: .5rem; background: white; }
 </style>

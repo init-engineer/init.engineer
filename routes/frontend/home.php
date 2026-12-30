@@ -30,6 +30,6 @@ Route::group([
     'namespace' => 'Monitor',
     'middleware' => ['admin'],
 ], function () {
-    Route::get('opcache', [HomeController::class, 'opcache'])->name('opcache.index');
+    Route::match(['get', 'post'], 'opcache', [HomeController::class, 'opcache'])->name('opcache.index');
 
 });
