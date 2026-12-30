@@ -7,6 +7,7 @@ use App\Domains\Announcement\Models\Traits\Scope\AnnouncementScope;
 use Database\Factories\AnnouncementFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
@@ -101,15 +102,10 @@ class Announcement extends Model
      */
     public const TYPE_DARK = 'dark';
 
-    /**
-     * @var bool
-     */
-    protected static $logFillable = true;
-
-    /**
-     * @var bool
-     */
-    protected static $logOnlyDirty = true;
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logFillable()->logOnlyDirty();
+    }
 
     /**
      * @var string[]
@@ -126,15 +122,9 @@ class Announcement extends Model
     /**
      * @var string[]
      */
-    protected $dates = [
-        'starts_at',
-        'ends_at',
-    ];
-
-    /**
-     * @var string[]
-     */
     protected $casts = [
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
         'enabled' => 'boolean',
     ];
 

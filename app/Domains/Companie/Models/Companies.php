@@ -66,6 +66,7 @@ class Companies extends Model
      * @var array
      */
     protected $casts = [
+        'blockade_at' => 'datetime',
         'logo' => 'json',
         'banner' => 'json',
         'pictures' => 'json',
@@ -130,7 +131,4 @@ class Companies extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'blockade_at',
-    ];
 }

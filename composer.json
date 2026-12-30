@@ -8,43 +8,38 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "~8.2.37 || ~8.3.38 || ~8.4.29 || ~8.5.14",
-        "arcanedev/log-viewer": "8.x",
-        "codedungeon/phpunit-result-printer": "^0.30.1",
-        "composer/semver": "^3.3",
-        "darkghosthunter/laraguard": "^3.0",
-        "fideloper/proxy": "^4.4",
-        "fruitcake/laravel-cors": "^2.0",
-        "guzzlehttp/guzzle": "^7.0.1",
-        "guzzlehttp/oauth-subscriber": "^0.8.1",
-        "jamesmills/laravel-timezone": "^1.9",
-        "lab404/laravel-impersonate": "^1.6",
-        "langleyfoxall/laravel-nist-password-rules": "^4.1",
-        "laravel/framework": "^8.54",
-        "laravel/passport": "^10.1",
-        "laravel/socialite": "^5.5",
-        "laravel/tinker": "^2.5",
-        "laravel/ui": "^3.0",
-        "livewire/livewire": "^2.5",
-        "rappasoft/laravel-livewire-tables": "^1.0",
-        "rappasoft/lockout": "^3.0",
-        "romanzipp/laravel-queue-monitor": "^2.3",
-        "spatie/laravel-activitylog": "^3.14",
-        "spatie/laravel-permission": "^3.11",
-        "tabuna/breadcrumbs": "^2.2"
+        "php": "~8.3.38 || ~8.4.29 || ~8.5.14",
+        "bjeavons/zxcvbn-php": "^1.4.3",
+        "composer/semver": "^3.6",
+        "guzzlehttp/guzzle": "^7.19.1",
+        "guzzlehttp/oauth-subscriber": "^0.8.2",
+        "lab404/laravel-impersonate": "^1.7.8",
+        "laragear/two-factor": "^4.1",
+        "laravel/framework": "^13.49",
+        "laravel/passport": "^13.14",
+        "laravel/socialite": "^5.33",
+        "laravel/tinker": "^3.2",
+        "laravel/ui": "^4.6.4",
+        "livewire/livewire": "^3.8.15",
+        "opcodesio/log-viewer": "^3.24.2",
+        "rappasoft/lockout": "^6.1",
+        "romanzipp/laravel-queue-monitor": "^5.5",
+        "spatie/laravel-activitylog": "^4.12.3",
+        "spatie/laravel-permission": "^6.25",
+        "tabuna/breadcrumbs": "^4.4"
     },
     "require-dev": {
-        "barryvdh/laravel-debugbar": "^3.2",
-        "barryvdh/laravel-ide-helper": "^2.6",
-        "brianium/paratest": "^6.2",
-        "facade/ignition": "^2.5",
-        "fakerphp/faker": "^1.9.1",
-        "friendsofphp/php-cs-fixer": "^2.16",
-        "laravel/sail": "^1.0.1",
-        "mockery/mockery": "^1.4.2",
-        "nunomaduro/collision": "^5.0",
-        "phpunit/phpunit": "^9.3.3",
-        "roave/security-advisories": "dev-master"
+        "barryvdh/laravel-debugbar": "^4.4",
+        "barryvdh/laravel-ide-helper": "^3.8",
+        "brianium/paratest": "^7.10",
+        "fakerphp/faker": "^1.24",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "laravel/sail": "^1.72",
+        "mockery/mockery": "^1.6.15",
+        "nunomaduro/collision": "^8.10",
+        "phpunit/phpunit": "^12.5.51",
+        "roave/security-advisories": "dev-master",
+        "spatie/laravel-ignition": "^2.12.1"
     },
     "autoload": {
         "psr-4": {
@@ -62,12 +57,11 @@
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi",
-            "@php artisan vendor:publish --force --tag=livewire:assets --ansi"
+            "@php artisan vendor:publish --force --tag=livewire:assets --ansi",
+            "@php artisan vendor:publish --provider=\"romanzipp\\QueueMonitor\\Providers\\QueueMonitorProvider\" --tag=assets --force --ansi"
         ],
         "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi",
-            "@php artisan ide-helper:generate",
-            "@php artisan ide-helper:meta"
+            "@php artisan vendor:publish --tag=laravel-assets --ansi"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
@@ -105,9 +99,12 @@
             "php-http/discovery": true
         },
         "optimize-autoloader": true,
+        "platform": {
+            "php": "8.3.38"
+        },
         "preferred-install": "dist",
         "sort-packages": true
     },
-    "minimum-stability": "dev",
+    "minimum-stability": "stable",
     "prefer-stable": true
 }

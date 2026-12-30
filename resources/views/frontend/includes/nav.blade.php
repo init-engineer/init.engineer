@@ -213,7 +213,7 @@
                                 class="dropdown-item" />
                             {{-- Queue 監控 --}}
                             <x-utils.link
-                                :href="route('frontend.monitor.queue-monitor::index')"
+                                :href="route('queue-monitor::index')"
                                 :text="__('Queue Monitor')"
                                 class="dropdown-item" />
                         @endif

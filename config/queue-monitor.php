@@ -25,6 +25,14 @@ return [
      * The optional UI settings.
      */
     'ui' => [
+        'enabled' => true,
+        'route' => [
+            'prefix' => 'monitor/jobs',
+            'middleware' => ['web', 'admin'],
+        ],
+        'allow_retry' => false,
+        'order_queued_first' => true,
+        'refresh_interval' => null,
         /*
          * Set the monitored jobs count to be displayed per page.
          */

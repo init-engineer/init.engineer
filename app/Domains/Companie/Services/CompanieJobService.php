@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domains\Social\Services;
+namespace App\Domains\Companie\Services;
 
 use App\Domains\Auth\Models\User;
 use App\Domains\Companie\Models\CompanieJobs;

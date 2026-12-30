@@ -65,6 +65,10 @@ class Comments extends Model
      * @var array
      */
     protected $casts = [
+        'blockade_at' => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
         'active' => 'boolean',
         'blockade' => 'boolean',
     ];
@@ -74,10 +78,4 @@ class Comments extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'blockade_at',
-        'created_at',
-        'updated_at',
-        'deleted_at',
-    ];
 }

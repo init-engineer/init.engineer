@@ -89,6 +89,8 @@ class Ads extends Model
      * @var array
      */
     protected $casts = [
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
         'picture' => 'json',
         'deploy' => 'json',
         'probability' => 'integer',
@@ -126,8 +128,4 @@ class Ads extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'starts_at',
-        'ends_at',
-    ];
 }

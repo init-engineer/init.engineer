@@ -22,7 +22,7 @@ Route::group([
         Route::get('/', [CompanieController::class, 'index'])
             ->name('index')
             ->breadcrumbs(function (Trail $trail) {
-                $trail->parent('frontend.jobs.index')
+                $trail->parent('frontend.index')
                     ->push(__('Init.Engineer Companie'), route('frontend.companie.index'));
             });
 
@@ -94,7 +94,7 @@ Route::group([
         Route::get('/', [CompanieController::class, 'show'])
             ->name('show')
             ->breadcrumbs(function (Trail $trail, Companies $companie) {
-                $trail->parent('frontend.jobs.index')
+                $trail->parent('frontend.index')
                     ->push($companie->name, route('frontend.companie.show', $companie));
             });
     });

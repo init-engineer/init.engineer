@@ -91,6 +91,9 @@ class CompanieJobs extends Model
      * @var array
      */
     protected $casts = [
+        'publish_at' => 'datetime',
+        'closure_at' => 'datetime',
+        'blockade_at' => 'datetime',
         'content' => 'json',
         'pay' => 'json',
         'publish' => 'boolean',
@@ -145,9 +148,4 @@ class CompanieJobs extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'publish_at',
-        'closure_at',
-        'blockade_at',
-    ];
 }

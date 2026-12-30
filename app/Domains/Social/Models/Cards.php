@@ -69,6 +69,7 @@ class Cards extends Model
      * @var array
      */
     protected $casts = [
+        'blockade_at' => 'datetime',
         'config' => 'json',
         'picture' => 'json',
         'active' => 'boolean',
@@ -104,10 +105,6 @@ class Cards extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'blockade_at',
-    ];
-
     /**
      * Send the publish notification.
      *
