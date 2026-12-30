@@ -27,14 +27,25 @@ class Handler extends ExceptionHandler
      *
      * @var array
      */
-    protected $dontFlash = [
+    protected $dontFlash = self::SENSITIVE_INPUTS;
+
+    public const SENSITIVE_INPUTS = [
+        '_token',
         'current_password',
+        'old_password',
         'password',
         'password_confirmation',
         '2fa_code',
         'g-recaptcha-response',
         'token',
         'code',
+        'oauth_token',
+        'oauth_verifier',
+        'access_token',
+        'access_token_secret',
+        'consumer_app_key',
+        'consumer_app_secret',
+        'webhook',
     ];
 
     /**

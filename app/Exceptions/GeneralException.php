@@ -46,7 +46,7 @@ class GeneralException extends Exception
         // All instances of GeneralException redirect back with a flash message to show a bootstrap alert-error
         return redirect()
             ->back()
-            ->withInput()
+            ->withInput($request->except(Handler::SENSITIVE_INPUTS))
             ->withFlashDanger($this->message);
     }
 }
