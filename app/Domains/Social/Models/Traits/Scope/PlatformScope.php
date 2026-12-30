@@ -2,11 +2,23 @@
 
 namespace App\Domains\Social\Models\Traits\Scope;
 
+use App\Domains\Social\Models\PlatformCards;
+use Illuminate\Database\Eloquent\Builder;
+
 /**
  * Trait PlatformScope.
  */
 trait PlatformScope
 {
+    public function scopeLinkedToCard(Builder $query, int $cardId): Builder
+    {
+        return $query->active()->whereIn('id', PlatformCards::query()
+            ->select('platform_id')
+            ->where('card_id', $cardId)
+            ->where('active', true)
+            ->whereHas('card'));
+    }
+
     /**
      * @param $query
      * @param $term

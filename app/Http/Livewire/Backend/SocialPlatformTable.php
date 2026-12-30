@@ -5,28 +5,43 @@ namespace App\Http\Livewire\Backend;
 use App\Domains\Social\Models\Platform;
 use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
 
 /**
  * Class SocialPlatformTable.
  */
 class SocialPlatformTable extends DataTable
 {
-    #[\Livewire\Attributes\Locked]
+    #[Locked]
     public $status;
 
-    public function mount($status = 'active'): void
+    #[Locked]
+    public ?int $cards = null;
+
+    public function mount($status = 'active', ?int $cards = null): void
     {
         $this->status = $status;
+        $this->cards = $cards;
     }
 
     protected function query(): Builder
     {
-        if ($this->status === 'deleted') {
+        $user = auth()->user();
+        abort_unless($user?->isAdmin(), 403);
+
+        if ($this->cards !== null) {
+            abort_unless($user->can('admin.social.cards.list') && $user->canAny(Platform::LIST_PERMISSIONS), 403);
+
+            $query = Platform::linkedToCard($this->cards);
+        } elseif ($this->status === 'deleted') {
+            abort_unless($user->hasRole(config('boilerplate.access.role.social_admin')), 403);
             $query = Platform::onlyTrashed();
-        } else if ($this->status === 'deactivated') {
+        } elseif ($this->status === 'deactivated') {
+            abort_unless($user->can('admin.social.platform.reactivate'), 403);
             $query = Platform::where('active', false);
         } else {
-            $query = Platform::where('active', true);
+            abort_unless($user->canAny(Platform::LIST_PERMISSIONS), 403);
+            $query = Platform::active();
         }
 
         return $query
@@ -70,7 +85,7 @@ class SocialPlatformTable extends DataTable
             [__('Type'), 'type'],
             [__('Action'), 'action'],
             [__('Active'), 'active'],
-            [__('Actions')],
+            ...($this->cards === null ? [[__('Actions')]] : []),
         ];
     }
 

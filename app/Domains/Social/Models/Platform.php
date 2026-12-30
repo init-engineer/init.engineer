@@ -20,6 +20,12 @@ class Platform extends Model
         Config,
         Uuid;
 
+    public const LIST_PERMISSIONS = [
+        'admin.social.platform.list',
+        'admin.social.platform.deactivate',
+        'admin.social.platform.impersonate',
+    ];
+
     /**
      * 行為: 不做任何事 inaction
      */

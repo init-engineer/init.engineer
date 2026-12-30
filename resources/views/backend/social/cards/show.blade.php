@@ -60,19 +60,21 @@
         </x-slot>
     </x-backend.card>
 
-    <x-backend.card>
-        <x-slot name="header">
-            @lang('View Platform')
-        </x-slot>
+    @canany(\App\Domains\Social\Models\Platform::LIST_PERMISSIONS)
+        <x-backend.card>
+            <x-slot name="header">
+                @lang('View Platform')
+            </x-slot>
 
-        <x-slot name="headerActions">
-            <x-utils.link class="card-header-action" :href="route('admin.social.cards.index')" :text="__('Back')" />
-        </x-slot>
+            <x-slot name="headerActions">
+                <x-utils.link class="card-header-action" :href="route('admin.social.cards.index')" :text="__('Back')" />
+            </x-slot>
 
-        <x-slot name="body">
-            <livewire:backend.social-platform-table cards="{{ $cards->id }}" />
-        </x-slot>
-    </x-backend.card>
+            <x-slot name="body">
+                <livewire:backend.social-platform-table :cards="$cards->id" />
+            </x-slot>
+        </x-backend.card>
+    @endcanany
 
     <x-backend.card>
         <x-slot name="header">

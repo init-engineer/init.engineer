@@ -386,11 +386,7 @@ Route::group([
 
             Route::get('/', [PlatformController::class, 'index'])
                 ->name('index')
-                ->middleware('permission:' . implode('|', [
-                    'admin.social.platform.list',
-                    'admin.social.platform.deactivate',
-                    'admin.social.platform.impersonate',
-                ]))
+                ->middleware('permission:' . implode('|', Platform::LIST_PERMISSIONS))
                 ->breadcrumbs(function (Trail $trail) {
                     $trail->parent('admin.dashboard')
                         ->push(__('Platform Management'), route('admin.social.platform.index'));

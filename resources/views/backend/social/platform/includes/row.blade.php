@@ -14,6 +14,8 @@
     @include('backend.social.platform.includes.active', ['platform' => $row])
 </td>
 
-<td>
-    @include('backend.social.platform.includes.actions', ['platform' => $row])
-</td>
+@if ($this->cards === null)
+    <td>
+        @include('backend.social.platform.includes.actions', ['platform' => $row])
+    </td>
+@endif
