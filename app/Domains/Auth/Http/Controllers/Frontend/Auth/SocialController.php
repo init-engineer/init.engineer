@@ -124,6 +124,14 @@ class SocialController extends Controller
 
         event(new UserLoggedIn($user));
 
+        if (! $user->hasVerifiedEmail()) {
+            if ($user->wasRecentlyCreated && filled($user->email)) {
+                $user->sendEmailVerificationNotification();
+            }
+
+            return redirect()->route('frontend.auth.verification.notice');
+        }
+
         return redirect()->intended(route(homeRoute()));
     }
 }

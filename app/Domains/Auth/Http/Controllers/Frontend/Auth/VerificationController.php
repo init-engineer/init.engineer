@@ -5,6 +5,7 @@ namespace App\Domains\Auth\Http\Controllers\Frontend\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Foundation\Auth\VerifiesEmails;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Class VerificationController.
@@ -24,7 +25,9 @@ class VerificationController extends Controller
     |
     */
 
-    use VerifiesEmails;
+    use VerifiesEmails {
+        resend as private resendVerification;
+    }
 
     /**
      * Where to redirect users after login.
@@ -58,5 +61,18 @@ class VerificationController extends Controller
         return $request->user()->hasVerifiedEmail()
             ? redirect($this->redirectPath())
             : view('frontend.auth.verify');
+    }
+
+    public function resend(Request $request)
+    {
+        $user = $request->user();
+        if ($user->canProvideVerificationEmail() && (blank($user->email) || $request->has('email'))) {
+            $data = $request->validate([
+                'email' => ['bail', 'required', 'string', 'max:191', 'email', Rule::unique('users')->ignore($user)],
+            ]);
+            $user->update(['email' => $data['email'], 'email_verified_at' => null]);
+        }
+
+        return $this->resendVerification($request);
     }
 }

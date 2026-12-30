@@ -73,7 +73,7 @@ trait UserMethod
      */
     public function isVerified(): bool
     {
-        return $this->email_verified_at !== null;
+        return $this->hasVerifiedEmail();
     }
 
     /**
@@ -81,7 +81,13 @@ trait UserMethod
      */
     public function isSocial(): bool
     {
-        return $this->provider && $this->provider_id;
+        return filled($this->provider) && filled($this->provider_id);
+    }
+
+    public function canProvideVerificationEmail(): bool
+    {
+        return $this->isSocial() && ! $this->hasVerifiedEmail()
+            && (blank($this->email) || $this->canChangeEmail());
     }
 
     /**
@@ -100,6 +106,6 @@ trait UserMethod
      */
     public function getAvatar($size = null)
     {
-        return 'https://gravatar.com/avatar/' . md5(strtolower(trim($this->email))) . '?s=' . config('boilerplate.avatar.size', $size) . '&d=mp';
+        return 'https://gravatar.com/avatar/' . md5(strtolower(trim((string) $this->email))) . '?s=' . config('boilerplate.avatar.size', $size) . '&d=mp';
     }
 }

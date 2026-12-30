@@ -14,6 +14,7 @@ use App\Services\BaseService;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Class UserService.
@@ -84,20 +85,24 @@ class UserService extends BaseService
         $user = $this->model::where('provider', $provider)
             ->where('provider_id', (string) $info->id)->first();
 
-        if (! $user && $info->email) {
-            $user = $this->model::where('email', $info->email)->first();
+        $email = Validator::make(['email' => $info->email ?? null], [
+            'email' => ['bail', 'required', 'string', 'max:191', 'email'],
+        ])->passes() ? $info->email : null;
+
+        if (! $user && $email !== null) {
+            $user = $this->model::where('email', $email)->first();
         }
 
-        if (!$user) {
+        if (! $user) {
             DB::beginTransaction();
 
             try {
                 $user = $this->createUser([
-                    'name' => $info->name,
-                    'email' => $info->email,
+                    'name' => $info->name ?? $info->nickname ?? 'Undefined',
+                    'email' => $email,
                     'provider' => $provider,
                     'provider_id' => $info->id,
-                    'email_verified_at' => now(),
+                    'email_verified_at' => $email !== null && $this->providerVerifiedEmail($info, $provider) ? now() : null,
                 ]);
             } catch (Exception $e) {
                 DB::rollBack();
@@ -116,6 +121,17 @@ class UserService extends BaseService
         }
 
         return $user;
+    }
+
+    private function providerVerifiedEmail($info, string $provider): bool
+    {
+        // Socialite's default GitHub and Bitbucket scopes return only a verified primary address.
+        return match ($provider) {
+            'github', 'bitbucket' => true,
+            'google' => ($info->getRaw()['email_verified'] ?? null) === true
+                && ($info->getRaw()['email'] ?? null) === $info->email,
+            default => false,
+        };
     }
 
     /**

@@ -14,12 +14,24 @@
                     </x-slot>
 
                     <x-slot name="body">
-                        @lang('Before proceeding, please check your email for a verification link.')
-                        @lang('If you did not receive the email')
+                        @if (filled($logged_in_user->email))
+                            @lang('Before proceeding, please check your email for a verification link.')
+                        @endif
+                        @if ($logged_in_user->canProvideVerificationEmail())
+                            <x-forms.post :action="route('frontend.auth.verification.resend')">
+                                <label for="email">@lang('E-mail Address')</label>
+                                <input type="email" id="email" name="email" class="form-control input-black mb-3"
+                                    value="{{ is_string(old('email')) ? old('email') : $logged_in_user->email }}"
+                                    maxlength="191" autocomplete="email" required />
+                                <button class="btn btn-dos" type="submit">@lang('Verify E-mail Address')</button>
+                            </x-forms.post>
+                        @else
+                            @lang('If you did not receive the email')
 
-                        <x-forms.post :action="route('frontend.auth.verification.resend')" class="d-inline">
-                            <button class="btn btn-link p-0 m-0 align-baseline" type="submit">@lang('click here to request another').</button>
-                        </x-forms.post>
+                            <x-forms.post :action="route('frontend.auth.verification.resend')" class="d-inline">
+                                <button class="btn btn-link p-0 m-0 align-baseline" type="submit">@lang('click here to request another').</button>
+                            </x-forms.post>
+                        @endif
                     </x-slot>
                 </x-frontend.card>
             </div><!--col-md-8-->

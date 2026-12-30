@@ -35,7 +35,12 @@ class UsersTable extends DataTable
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
-            ->when($this->getFilter('verified'), fn ($query, $verified) => $verified === 'yes' ? $query->whereNotNull('email_verified_at') : $query->whereNull('email_verified_at'));
+            ->when($this->getFilter('verified'), function ($query, $verified) {
+                $hasVerifiedEmail = fn ($query) => $query->whereNotNull('email_verified_at')
+                    ->whereNotNull('email')->whereRaw("TRIM(email) <> ''");
+
+                return $verified === 'yes' ? $query->where($hasVerifiedEmail) : $query->whereNot($hasVerifiedEmail);
+            });
     }
 
     protected function filters(): array

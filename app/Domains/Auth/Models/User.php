@@ -128,6 +128,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
         $this->notify(new VerifyEmail);
     }
 
+    public function hasVerifiedEmail(): bool
+    {
+        // Legacy social accounts may have a verification timestamp without an address.
+        return filled($this->email) && $this->email_verified_at !== null;
+    }
+
     /**
      * Return true or false if the user can impersonate an other user.
      *
