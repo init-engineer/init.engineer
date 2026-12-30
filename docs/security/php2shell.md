@@ -7,7 +7,7 @@ PHP 核心在處理請求時可能因記憶體不足或工作行程殘留狀態�
 
 | 分支 | PHP2Shell 首次修補版本 | 本專案接受的最低修訂版 |
 | --- | --- | --- |
-| 8.2 | 8.2.35 | 8.2.37 |
+| 8.2 | 8.2.35 | 不支援 |
 | 8.3 | 8.3.36 | 8.3.38 |
 | 8.4 | 8.4.27 | 8.4.29 |
 | 8.5 | 8.5.12 | 8.5.14 |
@@ -16,11 +16,13 @@ PHP 核心在處理請求時可能因記憶體不足或工作行程殘留狀態�
 （[CVE-2026-109618](https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w)
 與 [CVE-2026-109619](https://github.com/php/php-src/security/advisories/GHSA-6wmf-4rv5-p3rp)）。
 [composer.json](../../composer.json) 依分支採用 12 月 17 日的安全更新為下限，接受同一分支後續修訂版。
-PHP 8.6.1 與目前 Laravel 8 的 `ArraySessionHandler` 有相容性問題，先排除 8.6。
+目前支援 PHP 8.3、8.4 和 8.5，開發依賴 ParaTest 尚未支援 PHP 8.6。
 
 ## 建置及稽核
 
 在專案根目錄使用 Composer 2。CI 與部署都使用已提交的 `composer.lock`。
+`config.platform.php` 設為 `8.3.38`，讓較新的 PHP 也能解析出最低支援版本可用的套件。
+[Composer 的平台檢查](https://getcomposer.org/doc/03-cli.md#check-platform-reqs)會忽略此設定，核對實際的 CLI 與擴充套件。
 以下為正式環境建置檢查，測試環境安裝時請移除 `--no-dev`。
 
 ```sh
@@ -29,14 +31,14 @@ composer check-platform-reqs --lock --no-dev
 composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 php deploy/check-php.php
 composer audit --locked --no-interaction --no-plugins
+npm audit --package-lock-only --audit-level=low
 ```
 
 [啟動檢查](../../deploy/check-php.php) 會驗證 CLI 版本符合完整的分支範圍。
 Composer 產生的自動載入檢查只涵蓋最低版本，無法攔下較新分支的舊修訂版。
 
 安全稽核和功能測試分開執行。稽核涵蓋開發與正式依賴，遇到安全公告會回傳失敗。
-Laravel 8、Passport 10 及其相依套件仍有待處理的公告。請在發布前檢查完整結果，
-另行規劃框架及驗證套件升級。修改 PHP 執行環境無法修補這些套件。
+框架、驗證套件、資料庫和前端的更新步驟見 [Laravel 13 與 Passport 13 升級說明](laravel-passport-upgrade.md)。
 
 ## Web 與背景工作
 
@@ -53,5 +55,5 @@ Laravel 8、Passport 10 及其相依套件仍有待處理的公告。請在發�
    30 MiB，且 `max_multipart_body_parts` 為 1020。保留 Laravel 圖片投稿的 10 MiB 上限。
    確認正式環境 `APP_DEBUG=false`，避免公開 `phpinfo()` 或錯誤細節。
 
-調整最低版本時，請同步更新鎖檔和[分支邊界測試](../../tests/Feature/PhpSecurityTest.php)，
+調整最低版本時，請同步核對 `require.php` 和 `config.platform.php`，更新鎖檔和[分支邊界測試](../../tests/Feature/PhpSecurityTest.php)，
 並以 `vendor/bin/phpunit` 驗證。
