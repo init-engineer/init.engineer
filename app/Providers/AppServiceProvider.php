@@ -22,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Existing APIs use the session guard. Do not expose OAuth endpoints implicitly.
         Passport::ignoreRoutes();
+        Passport::$clientUuids = false;
     }
 
     /**

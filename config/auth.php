@@ -44,9 +44,12 @@ return [
         'api' => [
             'driver' => 'session',
             'provider' => 'users',
-            // 'driver' => 'token',
-            // 'provider' => 'users',
-            // 'hash' => false,
+        ],
+
+        // Token issuance and explicit auth:passport routes only. Existing APIs keep their session guard.
+        'passport' => [
+            'driver' => 'passport',
+            'provider' => 'users',
         ],
     ],
 
