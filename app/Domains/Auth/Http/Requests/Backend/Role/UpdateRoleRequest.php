@@ -38,7 +38,7 @@ class UpdateRoleRequest extends FormRequest
             ])],
             'name' => ['required', 'max:100', Rule::unique('roles')->ignore($this->role)],
             'permissions' => ['sometimes', 'array'],
-            'permissions.*' => [Rule::exists('permissions', 'id')->where('type', $this->type)],
+            'permissions.*' => ['integer', Rule::exists('permissions', 'id')->where('type', $this->type)],
         ];
     }
 

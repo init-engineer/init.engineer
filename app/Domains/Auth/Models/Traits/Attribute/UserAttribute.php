@@ -14,6 +14,12 @@ trait UserAttribute
      */
     public function setPasswordAttribute($password): void
     {
+        if ($password === null) {
+            $this->attributes['password'] = null;
+
+            return;
+        }
+
         // If password was accidentally passed in already hashed, try not to double hash it
         // Note: Password Histories are logged from the \App\Domains\Auth\Observer\UserObserver class
         $this->attributes['password'] =

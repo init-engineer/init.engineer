@@ -34,7 +34,7 @@ class PasswordExpiredController extends Controller
     {
         abort_unless(config('boilerplate.access.user.password_expires_days'), 404);
 
-        $userService->updatePassword($request->user(), $request->only('old_password', 'password'), true);
+        $userService->updatePassword($request->user(), $request->validated(), true);
 
         return redirect()
             ->route('frontend.user.account')

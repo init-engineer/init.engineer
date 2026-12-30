@@ -6,8 +6,10 @@ use App\Domains\Auth\Rules\UnusedPassword;
 use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\ResetsPasswords;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
-use LangleyFoxall\LaravelNISTPasswordRules\PasswordRules;
+use Illuminate\Support\Str;
+use App\Rules\PasswordRules;
 
 /**
  * Class ResetPasswordController.
@@ -41,7 +43,22 @@ class ResetPasswordController extends Controller
      */
     public function redirectPath()
     {
-        return route(homeRoute());
+        return auth()->check() ? route(homeRoute()) : route('frontend.auth.login');
+    }
+
+    protected function resetPassword($user, $password)
+    {
+        // The password broker has verified the reset token before this callback.
+        validator(['password' => $password], ['password' => new UnusedPassword($user)])->validate();
+
+        $this->setUserPassword($user, $password);
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+        event(new PasswordReset($user));
+
+        if ($user->isActive() && ! $user->hasTwoFactorEnabled()) {
+            $this->guard()->login($user);
+        }
     }
 
     /**
@@ -52,15 +69,9 @@ class ResetPasswordController extends Controller
     protected function rules()
     {
         return [
-            'token' => ['required'],
+            'token' => ['required', 'string'],
             'email' => ['required', 'max:255', 'email'],
-            'password' => array_merge(
-                [
-                    'max:100',
-                    new UnusedPassword(request('email')),
-                ],
-                PasswordRules::changePassword(request('email'))
-            ),
+            'password' => PasswordRules::register(request('email')),
         ];
     }
 

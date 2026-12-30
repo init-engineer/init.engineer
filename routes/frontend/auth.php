@@ -147,8 +147,13 @@ Route::group([
             ->name('password.update');
 
         // Socialite Routes
+        Route::match(['get', 'post'], 'login/two-factor', [SocialController::class, 'challenge'])
+            ->middleware('throttle:10,1')
+            ->name('social.challenge');
+        $providers = ['bitbucket', 'facebook', 'github', 'google', 'linkedin', 'twitter'];
         Route::get('login/{provider}', [SocialController::class, 'redirect'])
+            ->whereIn('provider', $providers)
             ->name('social.login');
-        Route::get('login/{provider}/callback', [SocialController::class, 'callback']);
+        Route::get('login/{provider}/callback', [SocialController::class, 'callback'])->whereIn('provider', $providers);
     });
 });

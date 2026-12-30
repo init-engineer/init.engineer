@@ -39,7 +39,7 @@ class UpdatePasswordController extends Controller
         $this->userService->updatePassword($request->user(), $request->validated());
 
         return redirect()
-            ->route('frontend.user.account', ['#password'])
+            ->to(route('frontend.user.account').'?#password')
             ->withFlashSuccess(__('Password successfully updated.'));
     }
 }

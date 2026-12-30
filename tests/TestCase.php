@@ -27,6 +27,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Keep password validation offline. Only the external breach lookup is stubbed.
+        $this->mock(\Illuminate\Contracts\Validation\UncompromisedVerifier::class)
+            ->shouldReceive('verify')->andReturn(true);
+
         Artisan::call('db:seed');
 
         $this->withoutMiddleware(RequirePassword::class);

@@ -6,10 +6,9 @@ use App\Domains\Auth\Events\User\UserLoggedIn;
 use App\Http\Controllers\Controller;
 use App\Rules\Captcha;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Session;
-use LangleyFoxall\LaravelNISTPasswordRules\PasswordRules;
+use Laragear\TwoFactor\TwoFactor;
+use App\Rules\PasswordRules;
 
 /**
  * Class LoginController.
@@ -48,8 +47,10 @@ class LoginController extends Controller
      */
     public function showLoginForm(Request $request)
     {
-        if ($request->has('redirect')) {
-            Session::put('url.intended', $request->input('redirect'));
+        $redirect = $request->input('redirect');
+        if (is_string($redirect) && str_starts_with($redirect, '/')
+            && ! str_starts_with($redirect, '//') && ! preg_match('/[\\\\\x00-\x1f\x7f]/', $redirect)) {
+            $request->session()->put('url.intended', $redirect);
         }
 
         return view('frontend.auth.login');
@@ -67,34 +68,21 @@ class LoginController extends Controller
     {
         $request->validate([
             $this->username() => ['required', 'max:255', 'string'],
-            'password' => array_merge(['max:100'], PasswordRules::login()),
-            'g-recaptcha-response' => ['required_if:captcha_status,true', new Captcha],
+            'password' => PasswordRules::login(),
+            '2fa_code' => ['nullable', 'string', 'max:64'],
+            'g-recaptcha-response' => Captcha::rules('login'),
         ], [
-            'g-recaptcha-response.required_if' => __('validation.required', ['attribute' => 'captcha']),
+            'g-recaptcha-response.required' => __('validation.required', ['attribute' => 'captcha']),
         ]);
     }
 
-    /**
-     * Overidden for 2FA
-     * https://github.com/DarkGhostHunter/Laraguard#protecting-the-login.
-     *
-     * Attempt to log the user into the application.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return bool
-     */
-    protected function attemptLogin(Request $request)
+    protected function attemptLogin(Request $request): bool
     {
-        try {
-            return $this->guard()->attempt(
-                $this->credentials($request),
-                $request->filled('remember')
-            );
-        } catch (HttpResponseException $exception) {
-            $this->incrementLoginAttempts($request);
-
-            throw $exception;
-        }
+        return $this->guard()->attemptWhen(
+            $this->credentials($request),
+            TwoFactor::hasCode(),
+            $request->boolean('remember')
+        );
     }
 
     /**

@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use LangleyFoxall\LaravelNISTPasswordRules\PasswordRules;
+use App\Rules\PasswordRules;
 
 /**
  * Class RegisterController.
@@ -97,6 +97,7 @@ class RegisterController extends Controller
                 'max:100',
             ],
             'email' => [
+                'bail',
                 'required',
                 'string',
                 'email',
@@ -111,18 +112,15 @@ class RegisterController extends Controller
                     }
                 },
             ],
-            'password' => array_merge(['max:100'], PasswordRules::register($data['email'] ?? null)),
+            'password' => PasswordRules::register($data['email'] ?? null),
             'terms' => [
                 'required',
                 'in:1',
             ],
-            'g-recaptcha-response' => [
-                'required_if:captcha_status,true',
-                new Captcha,
-            ],
+            'g-recaptcha-response' => Captcha::rules('registration'),
         ], [
             'terms.required' => __('You must accept the Terms & Conditions.'),
-            'g-recaptcha-response.required_if' => __('validation.required', ['attribute' => 'captcha']),
+            'g-recaptcha-response.required' => __('validation.required', ['attribute' => 'captcha']),
         ]);
     }
 
@@ -149,9 +147,9 @@ class RegisterController extends Controller
      */
     public function register(Request $request)
     {
-        $this->validator($request->all())->validate();
+        $validated = $this->validator($request->all())->safe()->only(['name', 'email', 'password']);
 
-        event(new Registered($user = $this->create($request->all())));
+        event(new Registered($user = $this->create($validated)));
 
         if ($response = $this->registered($request, $user)) {
             return $response;

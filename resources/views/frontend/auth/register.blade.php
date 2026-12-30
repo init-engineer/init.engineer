@@ -49,7 +49,7 @@
                     <label for="password" class="col-md-12 col-form-label text-md-right pb-1">@lang('Password')</label>
 
                     <div class="col-md-12">
-                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="email" />
+                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="new-password" />
                     </div>
                 </div><!--form-group-->
 
@@ -70,6 +70,7 @@
                         </div>
                     </div>
                 </div><!--form-group-->
+                @include('frontend.auth.includes.captcha', ['action' => 'registration'])
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Register') }}</button>
             </x-forms.post>
         </div><!--sign-up-container-->
@@ -92,9 +93,11 @@
                     <label for="password" class="col-md-12 col-form-label text-md-right pb-1">@lang('Password')</label>
 
                     <div class="col-md-12">
-                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="email" />
+                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="current-password" />
                     </div>
                 </div><!--form-group-->
+                @include('frontend.auth.includes.two-factor-code')
+                @include('frontend.auth.includes.captcha', ['action' => 'login'])
                 <x-utils.link :href="route('frontend.auth.password.request')" class="btn btn-link" :text="__('Forgot Your Password?')" />
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Login') }}</button>
             </x-forms.post>
@@ -115,14 +118,6 @@
             </div>
         </div><!--overlay-container-->
 
-        @if(config('boilerplate.access.captcha.registration'))
-            <div class="row">
-                <div class="col">
-                    @captcha
-                    <input type="hidden" name="captcha_status" value="true" />
-                </div><!--col-->
-            </div><!--row-->
-        @endif
     </div><!--container-->
 
     <div id="container" class="container d-block d-md-none" style="width: 90%;">
@@ -153,7 +148,7 @@
                     <label for="password" class="col-md-12 col-form-label text-md-right pb-1">@lang('Password')</label>
 
                     <div class="col-md-12">
-                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="email" />
+                        <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="new-password" />
                     </div>
                 </div><!--form-group-->
 
@@ -174,17 +169,10 @@
                         </div>
                     </div>
                 </div><!--form-group-->
+                @include('frontend.auth.includes.captcha', ['action' => 'registration'])
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Register') }}</button>
             </x-forms.post>
         </div><!--sign-in-container-->
 
-        @if(config('boilerplate.access.captcha.registration'))
-            <div class="row">
-                <div class="col">
-                    @captcha
-                    <input type="hidden" name="captcha_status" value="true" />
-                </div><!--col-->
-            </div><!--row-->
-        @endif
     </div><!--container-->
 @endsection

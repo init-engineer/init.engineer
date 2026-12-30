@@ -33,7 +33,7 @@ class TwoFactorAuthenticationStatus
             ($status === 'disabled' && $request->user()->hasTwoFactorEnabled())
         ) {
             return redirect()
-                ->route('frontend.auth.account.2fa.create')
+                ->route($status === 'enabled' ? 'frontend.auth.account.2fa.create' : 'frontend.auth.account.2fa.show')
                 ->withFlashDanger(__('Two-factor Authentication must be :status to view this page.', ['status' => $status]));
         }
 

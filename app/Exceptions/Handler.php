@@ -31,6 +31,10 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        '2fa_code',
+        'g-recaptcha-response',
+        'token',
+        'code',
     ];
 
     /**

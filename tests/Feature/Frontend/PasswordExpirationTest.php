@@ -58,6 +58,19 @@ class PasswordExpirationTest extends TestCase
         $response->assertSessionHasErrors(['current_password', 'password']);
     }
 
+    public function test_incorrect_current_password_does_not_reset_the_expiration_clock(): void
+    {
+        $user = User::factory()->passwordExpired()->create(['password' => 'current-test-password']);
+        $this->actingAs($user)->patch('/password/expired', [
+            'current_password' => 'wrong-password',
+            'password' => 'OC4Nzu270N!QBVi%U%qX',
+            'password_confirmation' => 'OC4Nzu270N!QBVi%U%qX',
+        ])->assertSessionHas('flash_danger', __('That is not your old password.'));
+
+        $this->assertSame($user->password, $user->fresh()->password);
+        $this->get('/account')->assertRedirect('/password/expired');
+    }
+
     public function test_a_user_can_update_their_expired_password()
     {
         $user = User::factory()->passwordExpired()->create();
@@ -67,7 +80,7 @@ class PasswordExpirationTest extends TestCase
         $this->get('/account')->assertRedirect('/password/expired');
 
         $response = $this->patch('/password/expired', [
-            'current_password' => '1234',
+            'current_password' => 'secret',
             'password' => 'OC4Nzu270N!QBVi%U%qX',
             'password_confirmation' => 'OC4Nzu270N!QBVi%U%qX',
         ])->assertRedirect('/account');

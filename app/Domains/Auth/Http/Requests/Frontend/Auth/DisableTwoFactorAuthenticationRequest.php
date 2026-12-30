@@ -29,7 +29,7 @@ class DisableTwoFactorAuthenticationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'max:10', 'totp_code'],
+            'code' => ['bail', 'required', 'string', 'max:64', 'totp'],
         ];
     }
 }

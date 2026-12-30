@@ -77,8 +77,16 @@ class UserService extends BaseService
      */
     public function registerProvider($info, $provider): User
     {
-        $user = $this->model::where('provider_id', $info->id)
-            ->orWhere('email', $info->email)->first();
+        if (! is_scalar($info->id) || (string) $info->id === '') {
+            throw new GeneralException(__('There was a problem connecting to :provider', ['provider' => $provider]));
+        }
+
+        $user = $this->model::where('provider', $provider)
+            ->where('provider_id', (string) $info->id)->first();
+
+        if (! $user && $info->email) {
+            $user = $this->model::where('email', $info->email)->first();
+        }
 
         if (!$user) {
             DB::beginTransaction();
@@ -103,7 +111,7 @@ class UserService extends BaseService
         /**
          * 如果帳號的 Provider 以及 Provider ID 核對不上，那麼這組帳號並沒有與該 Provider 事先建立連結過。
          */
-        if ($user->provider != $provider || $user->provider_id != $info->id) {
+        if ($user->provider !== $provider || (string) $user->provider_id !== (string) $info->id) {
             throw new GeneralException(__('Your account is not connected to :provider. Please login to your account by E-mail instead.', ['provider' => $provider]));
         }
 
@@ -131,10 +139,10 @@ class UserService extends BaseService
                 'active' => isset($data['active']) && $data['active'] === '1',
             ]);
 
-            $user->syncRoles($data['roles'] ?? []);
+            $user->syncRoles(array_map('intval', $data['roles'] ?? []));
 
             if (!config('boilerplate.access.user.only_roles')) {
-                $user->syncPermissions($data['permissions'] ?? []);
+                $user->syncPermissions(array_map('intval', $data['permissions'] ?? []));
             }
         } catch (Exception $e) {
             DB::rollBack();
@@ -174,10 +182,10 @@ class UserService extends BaseService
 
             if (!$user->isMasterAdmin()) {
                 // Replace selected roles/permissions
-                $user->syncRoles($data['roles'] ?? []);
+                $user->syncRoles(array_map('intval', $data['roles'] ?? []));
 
                 if (!config('boilerplate.access.user.only_roles')) {
-                    $user->syncPermissions($data['permissions'] ?? []);
+                    $user->syncPermissions(array_map('intval', $data['permissions'] ?? []));
                 }
             }
         } catch (Exception $e) {
@@ -223,9 +231,9 @@ class UserService extends BaseService
      */
     public function updatePassword(User $user, $data, $expired = false): User
     {
-        if (isset($data['current_password'])) {
+        if ($expired || isset($data['current_password'])) {
             throw_if(
-                !Hash::check($data['current_password'], $user->password),
+                ! isset($data['current_password']) || ! Hash::check($data['current_password'], $user->password),
                 new GeneralException(__('That is not your old password.'))
             );
         }

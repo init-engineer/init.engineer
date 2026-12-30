@@ -2,49 +2,37 @@
 
 namespace App\Rules;
 
-use GuzzleHttp\Client;
-use Illuminate\Contracts\Validation\Rule;
+use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 
-/**
- * Class Captcha.
- */
-class Captcha implements Rule
+final class Captcha implements ValidationRule
 {
-    /**
-     * Determine if the validation rule passes.
-     *
-     * @param  string  $attribute
-     * @param  mixed  $value
-     *
-     * @return bool
-     * @throws \GuzzleHttp\Exception\GuzzleException
-     */
-    public function passes($attribute, $value)
+    public static function rules(string $action): array
     {
-        if (empty($value)) {
-            return false;
-        }
-
-        $response = json_decode((new Client([
-            'timeout' => config('boilerplate.access.captcha.configs.options.timeout'),
-        ]))->post('https://www.google.com/recaptcha/api/siteverify', [
-            'form_params' => [
-                'secret' => config('boilerplate.access.captcha.configs.secret_key'),
-                'remoteip' => request()->getClientIp(),
-                'response' => $value,
-            ],
-        ])->getBody(), true);
-
-        return isset($response['success']) && $response['success'] === true;
+        return config('boilerplate.access.captcha.'.$action)
+            ? ['bail', 'required', 'string', 'max:4096', new self()]
+            : ['exclude'];
     }
 
-    /**
-     * Get the validation error message.
-     *
-     * @return string
-     */
-    public function message()
+    public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        return __('The captcha was invalid.');
+        $config = config('boilerplate.access.captcha.configs');
+        try {
+            $response = Http::asForm()->timeout($config['options']['timeout'])
+                ->post('https://www.google.com/recaptcha/api/siteverify', [
+                    'secret' => $config['secret_key'],
+                    'remoteip' => request()->ip(),
+                    'response' => $value,
+                ]);
+            if ($response->successful() && $response->json('success') === true) {
+                return;
+            }
+        } catch (ConnectionException) {
+            // A verification outage must not silently disable the configured policy.
+        }
+
+        $fail(__('The captcha was invalid.'));
     }
 }

@@ -22,8 +22,10 @@ class TwoFactorAuthentication extends Component
      */
     public function validateCode(Request $request)
     {
+        abort_unless($request->user() && ! $request->user()->hasTwoFactorEnabled(), 403);
+
         $this->validate([
-            'code' => 'required|min:6',
+            'code' => 'required|string|digits:6',
         ]);
 
         if ($request->user()->confirmTwoFactorAuth($this->code)) {
