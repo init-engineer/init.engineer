@@ -12,8 +12,7 @@ use Tests\TestCase;
  */
 class LogoutTest extends TestCase
 {
-    /** @test */
-    public function the_user_can_logout()
+    public function test_the_user_can_logout()
     {
         $this->actingAs($user = User::factory()->create());
 

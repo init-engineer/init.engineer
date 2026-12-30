@@ -16,8 +16,7 @@ class ChangeUserPasswordTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function only_a_user_with_correct_permissions_can_visit_the_change_user_password_page()
+    public function test_only_a_user_with_correct_permissions_can_visit_the_change_user_password_page()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -34,8 +33,7 @@ class ChangeUserPasswordTest extends TestCase
         $response->assertSessionHas('flash_danger', __('You do not have access to do that.'));
     }
 
-    /** @test */
-    public function only_a_user_with_correct_permissions_can_change_a_users_password()
+    public function test_only_a_user_with_correct_permissions_can_change_a_users_password()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -60,8 +58,7 @@ class ChangeUserPasswordTest extends TestCase
         $response->assertSessionHas('flash_danger', __('You do not have access to do that.'));
     }
 
-    /** @test */
-    public function the_password_can_be_validated()
+    public function test_the_password_can_be_validated()
     {
         $this->loginAsAdmin();
 
@@ -75,8 +72,7 @@ class ChangeUserPasswordTest extends TestCase
         $response->assertSessionHasErrors('password');
     }
 
-    /** @test */
-    public function the_passwords_must_match()
+    public function test_the_passwords_must_match()
     {
         $this->loginAsAdmin();
 
@@ -90,8 +86,7 @@ class ChangeUserPasswordTest extends TestCase
         $response->assertSessionHasErrors('password');
     }
 
-    /** @test */
-    public function only_the_master_admin_can_view_the_change_password_screen()
+    public function test_only_the_master_admin_can_view_the_change_password_screen()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -110,8 +105,7 @@ class ChangeUserPasswordTest extends TestCase
         $this->get('/admin/auth/user/'.$admin->id.'/password/change')->assertOk();
     }
 
-    /** @test */
-    public function only_the_master_admin_can_change_their_password()
+    public function test_only_the_master_admin_can_change_their_password()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -139,8 +133,7 @@ class ChangeUserPasswordTest extends TestCase
         $this->assertTrue(Hash::check('OC4Nzu270N!QBVi%U%qX', $admin->fresh()->password));
     }
 
-    /** @test */
-    public function an_admin_can_use_the_same_password_when_history_is_off_on_backend_user_password_change()
+    public function test_an_admin_can_use_the_same_password_when_history_is_off_on_backend_user_password_change()
     {
         config(['boilerplate.access.user.password_history' => false]);
 
@@ -157,8 +150,7 @@ class ChangeUserPasswordTest extends TestCase
         $this->assertTrue(Hash::check('OC4Nzu270N!QBVi%U%qX', $user->fresh()->password));
     }
 
-    /** @test */
-    public function an_admin_can_not_use_the_same_password_when_history_is_on_on_backend_user_password_change()
+    public function test_an_admin_can_not_use_the_same_password_when_history_is_on_on_backend_user_password_change()
     {
         config(['boilerplate.access.user.password_history' => 3]);
 

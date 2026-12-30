@@ -15,8 +15,7 @@ class ClearSessionTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function only_a_user_with_correct_permissions_can_clear_user_sessions()
+    public function test_only_a_user_with_correct_permissions_can_clear_user_sessions()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -35,8 +34,7 @@ class ClearSessionTest extends TestCase
         $response->assertSessionHas('flash_danger', __('You do not have access to do that.'));
     }
 
-    /** @test */
-    public function a_user_can_not_clear_their_own_session()
+    public function test_a_user_can_not_clear_their_own_session()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 

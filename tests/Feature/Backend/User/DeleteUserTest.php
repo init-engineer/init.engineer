@@ -18,8 +18,7 @@ class DeleteUserTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function an_admin_can_access_deleted_users_page()
+    public function test_an_admin_can_access_deleted_users_page()
     {
         $this->loginAsAdmin();
 
@@ -36,8 +35,7 @@ class DeleteUserTest extends TestCase
         $response->assertSessionHas('flash_danger', __('You do not have access to do that.'));
     }
 
-    /** @test */
-    public function a_user_can_be_deleted()
+    public function test_a_user_can_be_deleted()
     {
         Event::fake();
 
@@ -54,8 +52,7 @@ class DeleteUserTest extends TestCase
         Event::assertDispatched(UserDeleted::class);
     }
 
-    /** @test */
-    public function a_user_can_be_permanently_deleted()
+    public function test_a_user_can_be_permanently_deleted()
     {
         Event::fake();
 
@@ -76,8 +73,7 @@ class DeleteUserTest extends TestCase
         Event::assertDispatched(UserDestroyed::class);
     }
 
-    /** @test */
-    public function a_user_cant_be_permanently_deleted_if_the_option_is_off()
+    public function test_a_user_cant_be_permanently_deleted_if_the_option_is_off()
     {
         config(['boilerplate.access.user.permanently_delete' => false]);
 
@@ -92,8 +88,7 @@ class DeleteUserTest extends TestCase
         $this->assertSoftDeleted('users', ['id' => $user->id]);
     }
 
-    /** @test */
-    public function a_user_can_be_restored()
+    public function test_a_user_can_be_restored()
     {
         $this->loginAsAdmin();
 
@@ -108,8 +103,7 @@ class DeleteUserTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 
-    /** @test */
-    public function the_master_administrator_can_not_be_deleted()
+    public function test_the_master_administrator_can_not_be_deleted()
     {
         $admin = $this->getMasterAdmin();
         $user = User::factory()->admin()->create();
@@ -123,8 +117,7 @@ class DeleteUserTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'deleted_at' => null]);
     }
 
-    /** @test */
-    public function a_user_can_not_delete_themselves()
+    public function test_a_user_can_not_delete_themselves()
     {
         $user = User::factory()->admin()->create();
         $user->assignRole($this->getAdminRole());
@@ -137,8 +130,7 @@ class DeleteUserTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $user->id, 'deleted_at' => null]);
     }
 
-    /** @test */
-    public function only_admin_can_delete_users()
+    public function test_only_admin_can_delete_users()
     {
         $this->actingAs(User::factory()->create());
 

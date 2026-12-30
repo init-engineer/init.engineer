@@ -15,8 +15,7 @@ class ListUserTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function only_a_user_with_correct_permissions_can_list_users()
+    public function test_only_a_user_with_correct_permissions_can_list_users()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 
@@ -31,8 +30,7 @@ class ListUserTest extends TestCase
         $response->assertSessionHas('flash_danger', __('You do not have access to do that.'));
     }
 
-    /** @test */
-    public function only_a_user_with_correct_permissions_can_view_an_individual_user()
+    public function test_only_a_user_with_correct_permissions_can_view_an_individual_user()
     {
         $this->actingAs($user = User::factory()->admin()->create());
 

@@ -15,22 +15,19 @@ use Tests\TestCase;
  */
 class LoginTest extends TestCase
 {
-    /** @test */
-    public function the_login_route_exists()
+    public function test_the_login_route_exists()
     {
         $this->get('/login')->assertStatus(200);
     }
 
-    /** @test */
-    public function login_requires_validation()
+    public function test_login_requires_validation()
     {
         $response = $this->post('/login');
 
         $response->assertSessionHasErrors(['email', 'password']);
     }
 
-    /** @test */
-    public function a_user_can_login_with_email_and_password()
+    public function test_a_user_can_login_with_email_and_password()
     {
         Event::fake();
 
@@ -51,8 +48,7 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    /** @test */
-    public function inactive_users_cant_login()
+    public function test_inactive_users_cant_login()
     {
         User::factory()->inactive()->create([
             'email' => 'john@example.com',
@@ -68,8 +64,7 @@ class LoginTest extends TestCase
         $this->assertFalse($this->isAuthenticated());
     }
 
-    /** @test */
-    public function cant_login_with_invalid_credentials()
+    public function test_cant_login_with_invalid_credentials()
     {
         $this->withoutExceptionHandling();
         $this->expectException(ValidationException::class);
@@ -83,8 +78,7 @@ class LoginTest extends TestCase
         $this->assertFalse($this->isAuthenticated());
     }
 
-    /** @test */
-    public function a_users_ip_and_login_time_is_updated_on_login()
+    public function test_a_users_ip_and_login_time_is_updated_on_login()
     {
         $user = User::factory()->create([
             'email' => 'john@example.com',
@@ -105,8 +99,7 @@ class LoginTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function a_user_can_log_out()
+    public function test_a_user_can_log_out()
     {
         $user = User::factory()->create();
 

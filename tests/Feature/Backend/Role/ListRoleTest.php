@@ -15,16 +15,14 @@ class ListRoleTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function an_admin_can_access_the_role_index_page()
+    public function test_an_admin_can_access_the_role_index_page()
     {
         $this->loginAsAdmin();
 
         $this->get('/admin/auth/role')->assertOk();
     }
 
-    /** @test */
-    public function only_admin_can_view_roles()
+    public function test_only_admin_can_view_roles()
     {
         $this->actingAs(User::factory()->admin()->create());
 

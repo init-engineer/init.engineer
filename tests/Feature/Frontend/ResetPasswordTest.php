@@ -15,22 +15,19 @@ use Tests\TestCase;
  */
 class ResetPasswordTest extends TestCase
 {
-    /** @test */
-    public function the_password_reset_route_exists()
+    public function test_the_password_reset_route_exists()
     {
         $this->get('password/reset')->assertOk();
     }
 
-    /** @test */
-    public function password_reset_requires_validation()
+    public function test_password_reset_requires_validation()
     {
         $response = $this->post('/password/email');
 
         $response->assertSessionHasErrors('email');
     }
 
-    /** @test */
-    public function a_notification_gets_sent_if_password_reset_is_requested()
+    public function test_a_notification_gets_sent_if_password_reset_is_requested()
     {
         Notification::fake();
 
@@ -41,8 +38,7 @@ class ResetPasswordTest extends TestCase
         Notification::assertSentTo($user, ResetPasswordNotification::class);
     }
 
-    /** @test */
-    public function the_reset_password_form_has_required_fields()
+    public function test_the_reset_password_form_has_required_fields()
     {
         $response = $this->post('password/reset', [
             'token' => '',
@@ -54,8 +50,7 @@ class ResetPasswordTest extends TestCase
         $response->assertSessionHasErrors(['token', 'email', 'password']);
     }
 
-    /** @test */
-    public function a_password_can_be_reset()
+    public function test_a_password_can_be_reset()
     {
         $user = User::factory()->create(['email' => 'john@example.com']);
 
@@ -71,8 +66,7 @@ class ResetPasswordTest extends TestCase
         $this->assertTrue(Hash::check(']EqZL4}zBT', $user->fresh()->password));
     }
 
-    /** @test */
-    public function the_password_can_be_validated()
+    public function test_the_password_can_be_validated()
     {
         $user = User::factory()->create(['email' => 'john@example.com']);
 
@@ -92,8 +86,7 @@ class ResetPasswordTest extends TestCase
         ]), $response->content());
     }
 
-    /** @test */
-    public function a_user_can_use_the_same_password_when_history_is_off_on_password_reset()
+    public function test_a_user_can_use_the_same_password_when_history_is_off_on_password_reset()
     {
         config(['boilerplate.access.user.password_history' => false]);
 
@@ -113,8 +106,7 @@ class ResetPasswordTest extends TestCase
         $this->assertTrue(Hash::check(']EqZL4}zBT', $user->fresh()->password));
     }
 
-    /** @test */
-    public function a_user_can_not_use_the_same_password_when_history_is_on_on_password_reset()
+    public function test_a_user_can_not_use_the_same_password_when_history_is_on_on_password_reset()
     {
         config(['boilerplate.access.user.password_history' => 3]);
 

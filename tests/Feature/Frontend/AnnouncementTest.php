@@ -12,8 +12,7 @@ use Tests\TestCase;
  */
 class AnnouncementTest extends TestCase
 {
-    /** @test */
-    public function announcement_is_only_visible_on_frontend()
+    public function test_announcement_is_only_visible_on_frontend()
     {
         $announcement = Announcement::factory()->enabled()->frontend()->noDates()->create();
 
@@ -28,8 +27,7 @@ class AnnouncementTest extends TestCase
         $response->assertDontSee($announcement->message);
     }
 
-    /** @test */
-    public function announcement_is_only_visible_on_backend()
+    public function test_announcement_is_only_visible_on_backend()
     {
         $announcement = Announcement::factory()->enabled()->backend()->noDates()->create();
 
@@ -44,8 +42,7 @@ class AnnouncementTest extends TestCase
         $response->assertSee($announcement->message);
     }
 
-    /** @test */
-    public function announcement_is_visible_globally()
+    public function test_announcement_is_visible_globally()
     {
         $announcement = Announcement::factory()->enabled()->global()->noDates()->create();
 
@@ -60,8 +57,7 @@ class AnnouncementTest extends TestCase
         $response->assertSee($announcement->message);
     }
 
-    /** @test */
-    public function a_disabled_announcement_does_not_show()
+    public function test_a_disabled_announcement_does_not_show()
     {
         $announcement = Announcement::factory()->disabled()->global()->noDates()->create();
 
@@ -70,8 +66,7 @@ class AnnouncementTest extends TestCase
         $response->assertDontSee($announcement->message);
     }
 
-    /** @test */
-    public function an_announcement_inside_of_date_range_shows()
+    public function test_an_announcement_inside_of_date_range_shows()
     {
         $announcement = Announcement::factory()->enabled()->global()->insideDateRange()->create();
 
@@ -80,8 +75,7 @@ class AnnouncementTest extends TestCase
         $response->assertSee($announcement->message);
     }
 
-    /** @test */
-    public function an_announcement_outside_of_date_range_doesnt_show()
+    public function test_an_announcement_outside_of_date_range_doesnt_show()
     {
         $announcement = Announcement::factory()->enabled()->global()->outsideDateRange()->create();
 

@@ -15,8 +15,7 @@ class AnnouncementCreateTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function admin_can_create_new_announcement()
+    public function test_admin_can_create_new_announcement()
     {
         $this->loginAsAdmin();
 
