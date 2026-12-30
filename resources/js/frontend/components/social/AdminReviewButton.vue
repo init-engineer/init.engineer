@@ -188,6 +188,14 @@ export default {
           self.states = "complete";
         })
         .catch(function (error) {
+          const redirect = error.response?.data?.redirect;
+          if (error.response?.status === 403 && redirect) {
+            const target = new URL(redirect, window.location.origin);
+            if (target.origin === window.location.origin) {
+              window.location.assign(target.href);
+              return;
+            }
+          }
           /**
            * 處理不明的例外錯誤
            */
