@@ -18,6 +18,7 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer audit --locked --no-interaction --no-plugins
+      - run: npm audit --package-lock-only --audit-level=low
 
   web-config:
     runs-on: ubuntu-latest
@@ -27,8 +28,10 @@ jobs:
           persist-credentials: false
       - name: Check the PHP-FPM pool and Nginx server includes
         run: |
-          docker run --rm --network none -v "$PWD/deploy/php-fpm.conf:/tmp/pool.conf:ro" php:8.3-fpm-alpine \
-            sh -ec 'printf "[www]\ninclude=/tmp/pool.conf\n" > /usr/local/etc/php-fpm.d/zz-app.conf && php-fpm -t'
+          for series in 8.3 8.4 8.5; do
+            docker run --rm --network none -v "$PWD/deploy/php-fpm.conf:/tmp/pool.conf:ro" "php:$series-fpm-alpine" \
+              sh -ec 'printf "[www]\ninclude=/tmp/pool.conf\n" > /usr/local/etc/php-fpm.d/zz-app.conf && php-fpm -t'
+          done
           docker run --rm --network none -v "$PWD/nginx.conf:/tmp/app.conf:ro" nginx:stable-alpine \
             sh -ec 'echo "server { include /tmp/app.conf; }" > /etc/nginx/conf.d/default.conf && nginx -t'
 
@@ -37,9 +40,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.5']
+        php: ['8.3', '8.4', '8.5']
 
     name: PHP ${{ matrix.php }}
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: ci_upgrade
+          MYSQL_USER: ci_upgrade
+          MYSQL_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 127.0.0.1:33306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
 
     steps:
       - name: Checkout code
@@ -52,7 +68,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, pdo_mysql, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo, sodium, openssl
           coverage: none
 
       - name: Setup problem matchers
@@ -82,6 +98,17 @@ jobs:
 
       - name: Generate Key
         run: php artisan key:generate
+
+      - name: Check migrations on disposable MySQL
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '33306'
+          DB_DATABASE: ci_upgrade
+          DB_USERNAME: ci_upgrade
+          DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: php artisan migrate --no-interaction
 
       - name: Execute tests
         run: vendor/bin/phpunit

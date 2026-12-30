@@ -11,6 +11,7 @@ jobs:
     steps:
       - checkout
       - run: composer audit --locked --no-interaction --no-plugins
+      - run: npm audit --package-lock-only --audit-level=low
 
   build:
     executor: php
