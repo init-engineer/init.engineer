@@ -7,7 +7,9 @@ use App\Domains\Social\Models\Cards;
 use App\Http\Livewire\Backend\SocialCommentsTable;
 use App\Http\Livewire\Backend\UsersTable;
 use App\Http\Livewire\Frontend\SocialCardsSelfTable;
+use App\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -109,6 +111,17 @@ class UpgradeSecurityTest extends TestCase
         $this->get('/monitor/jobs')->assertOk();
         $this->get('/admin/log-viewer')->assertOk();
         $this->patch('/monitor/jobs/monitors/retry/1')->assertNotFound();
+    }
+
+    public function test_state_changing_card_actions_use_post_and_the_csrf_middleware(): void
+    {
+        foreach (['api.social.cards.voting', 'api.social.cards.publish'] as $name) {
+            $route = Route::getRoutes()->getByName($name);
+            $this->assertSame(['POST'], $route->methods());
+            $this->assertContains(VerifyCsrfToken::class, app('router')->gatherRouteMiddleware($route));
+        }
+        $this->get('/api/social/cards/1/voting/1')->assertStatus(405);
+        $this->get('/api/social/cards/1/publish')->assertStatus(405);
     }
 
     public function test_cors_allows_only_configured_credentialed_origins(): void

@@ -82,7 +82,7 @@ Route::group([
                 /**
                  * 進行投票
                  */
-                Route::get('/voting/{status}', [ReviewController::class, 'voting'])->name('voting');
+                Route::post('/voting/{status}', [ReviewController::class, 'voting'])->whereIn('status', ['0', '1'])->name('voting');
             });
 
             /**
@@ -96,7 +96,7 @@ Route::group([
                 /**
                  * 指定文章發佈到社群平台
                  */
-                Route::get('/publish', [PublishController::class, 'publish'])->name('publish');
+                Route::post('/publish', [PublishController::class, 'publish'])->name('publish');
 
                 /**
                  * 封鎖指定文章

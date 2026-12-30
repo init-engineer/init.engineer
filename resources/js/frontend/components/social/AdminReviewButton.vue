@@ -181,7 +181,7 @@ export default {
 
       let self = this;
       axios
-        .get(`/api/social/cards/${this.cid}/voting/1`)
+        .post(`/api/social/cards/${this.cid}/voting/1`)
         .then(function (response) {
           self.count.yes = response.data.count.yes;
           self.count.no = response.data.count.no;
@@ -210,7 +210,7 @@ export default {
 
       let self = this;
       axios
-        .get(`/api/social/cards/${this.cid}/voting/0`)
+        .post(`/api/social/cards/${this.cid}/voting/0`)
         .then(function (response) {
           self.count.yes = response.data.count.yes;
           self.count.no = response.data.count.no;
