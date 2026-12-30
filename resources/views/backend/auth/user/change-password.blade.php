@@ -6,7 +6,7 @@
     <x-forms.patch :action="route('admin.auth.user.change-password.update', $user)">
         <x-backend.card>
             <x-slot name="header">
-                @lang('Change Password for :name', ['name' => $user->name])
+                {{ __('Change Password for :name', ['name' => $user->name]) }}
             </x-slot>
 
             <x-slot name="headerActions">
