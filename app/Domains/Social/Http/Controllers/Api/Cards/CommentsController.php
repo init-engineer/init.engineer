@@ -37,7 +37,11 @@ class CommentsController extends Controller
      */
     public function index(Cards $card)
     {
-        return new CommentCollection($card->comments()->whereNull('reply')->orderBy('id', 'DESC')->paginate());
+        return new CommentCollection($card->comments()
+            ->whereNull('reply')
+            ->with(['replys' => fn ($query) => $query->where('card_id', $card->getKey())])
+            ->latest('id')
+            ->paginate());
     }
 
     /**

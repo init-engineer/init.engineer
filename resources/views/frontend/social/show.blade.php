@@ -41,7 +41,7 @@
             @endif
 
             <div class="col-md-8">
-                @if ($cards->isActive())
+                @if ($cards->isActive() && $cards->isPublish())
                     {{-- 社群連結 --}}
                     <card-tag-list cid="{{ $cards->id }}"></card-tag-list>
                 @endif

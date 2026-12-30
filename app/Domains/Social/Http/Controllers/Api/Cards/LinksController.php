@@ -26,6 +26,8 @@ class LinksController extends Controller
      */
     public function index(Cards $card)
     {
-        return new LinkCollection($card->platformCards()->orderBy('platform_type', 'ASC')->paginate());
+        abort_unless($card->isActive(), 404);
+
+        return new LinkCollection($card->platformCards()->where('active', true)->orderBy('platform_type')->paginate());
     }
 }

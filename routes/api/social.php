@@ -5,6 +5,7 @@ use App\Domains\Social\Http\Controllers\Api\Cards\CommentsController;
 use App\Domains\Social\Http\Controllers\Api\Cards\LinksController;
 use App\Domains\Social\Http\Controllers\Api\Cards\PublishController;
 use App\Domains\Social\Http\Controllers\Api\Cards\ReviewController;
+use App\Domains\Social\Http\Middleware\EnsureCardIsNotBlocked;
 
 /**
  * All route names are prefixed with 'api.social'.
@@ -54,12 +55,14 @@ Route::group([
             /**
              * 獲得社群連結資訊
              */
-            Route::get('/links', [LinksController::class, 'index'])->name('links');
+            Route::get('/links', [LinksController::class, 'index'])->name('links')
+                ->middleware(EnsureCardIsNotBlocked::class);
 
             /**
              * 獲得留言資訊
              */
-            Route::get('/comments', [CommentsController::class, 'index'])->name('comments');
+            Route::get('/comments', [CommentsController::class, 'index'])->name('comments')
+                ->middleware(EnsureCardIsNotBlocked::class);
 
             /**
              * 一般使用者可以進行的細部動作
@@ -67,6 +70,7 @@ Route::group([
             Route::group([
                 'middleware' => [
                     'auth',
+                    EnsureCardIsNotBlocked::class,
                 ],
             ], function () {
                 /**
