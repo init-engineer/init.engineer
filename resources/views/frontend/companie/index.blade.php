@@ -26,7 +26,7 @@
                     </x-slot>
 
                     <x-slot name="body">
-                        <livewire:frontend.companie-self-table :user="$logged_in_user" />
+                        <livewire:frontend.companie-self-table />
                     </x-slot>
                 </x-frontend.card>
             </div><!--col-md-9-->

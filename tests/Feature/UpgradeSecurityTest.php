@@ -3,7 +3,13 @@
 namespace Tests\Feature;
 
 use App\Domains\Auth\Models\User;
+use App\Domains\Social\Models\Cards;
+use App\Http\Livewire\Backend\SocialCommentsTable;
+use App\Http\Livewire\Backend\UsersTable;
+use App\Http\Livewire\Frontend\SocialCardsSelfTable;
 use Illuminate\Support\Facades\Http;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class UpgradeSecurityTest extends TestCase
@@ -103,12 +109,54 @@ class UpgradeSecurityTest extends TestCase
             ->assertHeader('Access-Control-Allow-Credentials', 'true');
     }
 
+    public function test_table_sort_columns_and_account_scope_are_controlled_by_the_server(): void
+    {
+        $this->loginAsAdmin();
+        Livewire::test(SocialCommentsTable::class)
+            ->call('sortBy', 'platform_id')->assertSet('sort', 'platform_id');
+        Livewire::test(UsersTable::class)
+            ->set('selected.type', User::TYPE_ADMIN)
+            ->call('sortBy', 'name')->assertSet('sort', 'name')
+            ->call('sortBy', 'name')->assertSet('direction', 'desc')
+            ->set('search', $this->getMasterAdmin()->email)->assertSee($this->getMasterAdmin()->email)
+            ->call('sortBy', 'password')->assertStatus(422);
+        $this->logout();
+        Livewire::test(SocialCardsSelfTable::class)->assertForbidden();
+    }
+
+    public function test_my_cards_table_does_not_return_other_owners_even_after_search(): void
+    {
+        $user = User::factory()->user()->create();
+        $other = User::factory()->user()->create();
+        foreach ([$user, $other] as $owner) {
+            Cards::forceCreate([
+                'model_type' => User::class, 'model_id' => $owner->id,
+                'content' => "Private test card by {$owner->id}", 'active' => false,
+            ]);
+        }
+
+        $this->actingAs($user);
+        Livewire::test(SocialCardsSelfTable::class)
+            ->assertSee("Private test card by {$user->id}")
+            ->assertDontSee("Private test card by {$other->id}")
+            ->set('search', "Private test card by {$other->id}")
+            ->assertDontSeeHtml("<p>Private test card by {$other->id}</p>")
+            ->assertSee(__('No results found.'));
+    }
+
     public function test_breached_password_verifier_can_reject_an_otherwise_strong_password(): void
     {
         $this->mock(\Illuminate\Contracts\Validation\UncompromisedVerifier::class)
             ->shouldReceive('verify')->once()->andReturn(false);
         $this->post('/register', $this->registration())->assertSessionHasErrors('password');
         $this->assertDatabaseMissing('users', ['email' => 'account-test@gmail.com']);
+    }
+
+    public function test_table_status_cannot_be_changed_on_the_client(): void
+    {
+        $this->loginAsAdmin();
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        Livewire::test(UsersTable::class)->set('status', 'deleted');
     }
 
     private function registration(): array

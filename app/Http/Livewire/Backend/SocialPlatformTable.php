@@ -3,46 +3,23 @@
 namespace App\Http\Livewire\Backend;
 
 use App\Domains\Social\Models\Platform;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
-use Rappasoft\LaravelLivewireTables\Views\Filter;
 
 /**
  * Class SocialPlatformTable.
  */
-class SocialPlatformTable extends DataTableComponent
+class SocialPlatformTable extends DataTable
 {
-    /**
-     * @var string
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var array
-     */
-    protected $options = [
-        // The class set on the table when using bootstrap
-        'bootstrap.classes.table' => 'table table-striped',
-
-        // Whether or not the table is wrapped in a `.container-fluid` or not
-        'bootstrap.container' => false,
-    ];
-
-    /**
-     * @param string $status
-     *
-     * @return void
-     */
     public function mount($status = 'active'): void
     {
         $this->status = $status;
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         if ($this->status === 'deleted') {
             $query = Platform::onlyTrashed();
@@ -55,17 +32,14 @@ class SocialPlatformTable extends DataTableComponent
         return $query
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
+            ->when($this->getFilter('action'), fn ($query, $value) => $query->where('action', $value))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'));
     }
 
-    /**
-     * @return array
-     */
-    public function filters(): array
+    protected function filters(): array
     {
         return [
-            'type' => Filter::make('Type')
-                ->select([
+            'type' => ['Type', [
                     '' => 'Any',
                     Platform::TYPE_LOCAL => 'Local',
                     Platform::TYPE_DISCORD => 'Discord',
@@ -74,45 +48,33 @@ class SocialPlatformTable extends DataTableComponent
                     Platform::TYPE_TELEGRAM => 'Telegram',
                     Platform::TYPE_TUMBLR => 'Tumblr',
                     Platform::TYPE_TWITTER => 'Twitter',
-                ]),
-            'action' => Filter::make('Action')
-                ->select([
+                ]],
+            'action' => ['Action', [
                     '' => 'Any',
                     Platform::ACTION_INACTION => 'Inaction',
                     Platform::ACTION_PUBLISH => 'Publish',
                     Platform::ACTION_NOTIFICATION => 'Notification',
-                ]),
-            'active' => Filter::make('Active')
-                ->select([
+                ]],
+            'active' => ['Active', [
                     '' => 'Any',
                     'yes' => 'Yes',
                     'no' => 'No',
-                ]),
+                ]],
         ];
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('Name'), 'name')
-                ->sortable(),
-            Column::make(__('Type'), 'type')
-                ->sortable(),
-            Column::make(__('Action'), 'action')
-                ->sortable(),
-            Column::make(__('Active'), 'active')
-                ->sortable(),
-            Column::make(__('Actions')),
+            [__('Name'), 'name'],
+            [__('Type'), 'type'],
+            [__('Action'), 'action'],
+            [__('Active'), 'active'],
+            [__('Actions')],
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.social.platform.includes.row';
     }

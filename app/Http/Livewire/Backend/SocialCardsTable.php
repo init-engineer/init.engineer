@@ -2,57 +2,29 @@
 
 namespace App\Http\Livewire\Backend;
 
+use App\Domains\Auth\Models\User;
 use App\Domains\Social\Models\Cards;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
-use Rappasoft\LaravelLivewireTables\Views\Filter;
 
 /**
  * Class SocialCardsTable.
  */
-class SocialCardsTable extends DataTableComponent
+class SocialCardsTable extends DataTable
 {
-    /**
-     * Livewire Datatable default sort column.
-     */
-    public string $defaultSortColumn = 'id';
+    protected string $defaultSortColumn = 'id';
 
-    /**
-     * Livewire Datatable default sort direction.
-     */
-    public string $defaultSortDirection = 'desc';
+    protected string $defaultSortDirection = 'desc';
 
-    /**
-     * @var string
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var array
-     */
-    protected $options = [
-        // The class set on the table when using bootstrap
-        'bootstrap.classes.table' => 'table table-striped',
-
-        // Whether or not the table is wrapped in a `.container-fluid` or not
-        'bootstrap.container' => false,
-    ];
-
-    /**
-     * @param string $status
-     *
-     * @return void
-     */
     public function mount($status = 'active'): void
     {
         $this->status = $status;
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         if ($this->status === 'deleted') {
             $query = Cards::onlyTrashed();
@@ -68,32 +40,33 @@ class SocialCardsTable extends DataTableComponent
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function orderRows(Builder $query, string $field, string $direction): void
+    {
+        if ($field === 'author') {
+            $query->orderBy(User::select('name')
+                ->whereColumn('users.id', $query->qualifyColumn('model_id'))
+                ->where($query->qualifyColumn('model_type'), User::class), $direction);
+
+            return;
+        }
+
+        parent::orderRows($query, $field, $direction);
+    }
+
+    protected function columns(): array
     {
         return [
-            Column::make(__('ID'), 'id')
-                ->sortable(),
-            Column::make(__('Author'), 'model.name')
-                ->searchable()
-                ->sortable(),
-            Column::make(__('Picture'), 'picture')
-                ->sortable(),
-            Column::make(__('Content'), 'content')
-                ->sortable(),
-            Column::make(__('Platform'), 'platform'),
-            Column::make(__('Created At'), 'created_at')
-                ->sortable(),
-            Column::make(__('Actions')),
+            [__('ID'), 'id'],
+            [__('Author'), 'author'],
+            [__('Picture'), 'picture'],
+            [__('Content'), 'content'],
+            [__('Platform')],
+            [__('Created At'), 'created_at'],
+            [__('Actions')],
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.social.cards.includes.row';
     }

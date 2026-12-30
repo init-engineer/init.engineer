@@ -4,105 +4,59 @@ namespace App\Http\Livewire\Frontend;
 
 use App\Domains\Auth\Models\User;
 use App\Domains\Social\Models\Cards;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
-use Rappasoft\LaravelLivewireTables\Views\Filter;
 
 /**
  * Class SocialCardsSelfTable.
  */
-class SocialCardsSelfTable extends DataTableComponent
+class SocialCardsSelfTable extends DataTable
 {
-    /**
-     * @var User
-     */
-    public $user;
+    protected string $defaultSortColumn = 'id';
 
-    /**
-     * @var array|string[]
-     */
-    public array $filterNames = [
-        'active' => 'Active',
-        'blockade' => 'Blockade',
-    ];
+    protected string $defaultSortDirection = 'desc';
 
-    /**
-     * Livewire Datatable default sort column.
-     */
-    public string $defaultSortColumn = 'id';
-
-    /**
-     * Livewire Datatable default sort direction.
-     */
-    public string $defaultSortDirection = 'desc';
-
-    /**
-     * @param User $user
-     */
-    public function mount(User $user): void
-    {
-        $this->user = $user;
-    }
-
-    /**
-     * @return array
-     */
-    public function filters(): array
+    protected function filters(): array
     {
         return [
-            'active' => Filter::make('Active')
-                ->select([
+            'active' => ['Active', [
                     '' => 'Any',
                     'yes' => 'Yes',
                     'no' => 'No',
-                ]),
-            'blockade' => Filter::make('Blockade')
-                ->select([
+                ]],
+            'blockade' => ['Blockade', [
                     '' => 'Any',
                     'yes' => 'Yes',
                     'no' => 'No',
-                ]),
+                ]],
         ];
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('ID'), 'id')
-                ->sortable(),
-            Column::make(__('Picture')),
-            Column::make(__('Content'), 'content')
-                ->sortable(),
-            Column::make(__('Active Status'), 'active')
-                ->sortable(),
-            Column::make(__('Blockade Status'), 'blockade')
-                ->sortable(),
-            Column::make(__('Created At'), 'created_at')
-                ->sortable(),
-            Column::make(__('Updated At'), 'updated_at')
-                ->sortable(),
+            [__('ID'), 'id'],
+            [__('Picture')],
+            [__('Content'), 'content'],
+            [__('Active Status'), 'active'],
+            [__('Blockade Status'), 'blockade'],
+            [__('Created At'), 'created_at'],
+            [__('Updated At'), 'updated_at'],
         ];
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
-        return Cards::where('model_id', $this->user->id)
+        abort_unless(auth()->check(), 403);
+
+        return Cards::where('model_type', User::class)
+            ->where('model_id', auth()->id())
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'frontend.social.cards.includes.self';
     }

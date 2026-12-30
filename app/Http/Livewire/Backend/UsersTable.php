@@ -3,49 +3,23 @@
 namespace App\Http\Livewire\Backend;
 
 use App\Domains\Auth\Models\User;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
-use Rappasoft\LaravelLivewireTables\Views\Filter;
 
 /**
  * Class UsersTable.
  */
-class UsersTable extends DataTableComponent
+class UsersTable extends DataTable
 {
-    /**
-     * @var
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var array|string[]
-     */
-    public array $sortNames = [
-        'email_verified_at' => 'Verified',
-        'two_factor_auth_count' => '2FA',
-    ];
-
-    /**
-     * @var array|string[]
-     */
-    public array $filterNames = [
-        'type' => 'User Type',
-        'verified' => 'E-mail Verified',
-    ];
-
-    /**
-     * @param  string  $status
-     */
     public function mount($status = 'active'): void
     {
         $this->status = $status;
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         $query = User::with('roles', 'twoFactorAuth')->withCount('twoFactorAuth');
 
@@ -64,59 +38,42 @@ class UsersTable extends DataTableComponent
             ->when($this->getFilter('verified'), fn ($query, $verified) => $verified === 'yes' ? $query->whereNotNull('email_verified_at') : $query->whereNull('email_verified_at'));
     }
 
-    /**
-     * @return array
-     */
-    public function filters(): array
+    protected function filters(): array
     {
         return [
-            'type' => Filter::make('User Type')
-                ->select([
+            'type' => ['User Type', [
                     '' => 'Any',
                     User::TYPE_ADMIN => 'Administrators',
                     User::TYPE_USER => 'Users',
-                ]),
-            'active' => Filter::make('Active')
-                ->select([
+                ]],
+            'active' => ['Active', [
                     '' => 'Any',
                     'yes' => 'Yes',
                     'no' => 'No',
-                ]),
-            'verified' => Filter::make('E-mail Verified')
-                ->select([
+                ]],
+            'verified' => ['E-mail Verified', [
                     '' => 'Any',
                     'yes' => 'Yes',
                     'no' => 'No',
-                ]),
+                ]],
         ];
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('Type'))
-                ->sortable(),
-            Column::make(__('Name'))
-                ->sortable(),
-            Column::make(__('E-mail'), 'email')
-                ->sortable(),
-            Column::make(__('Verified'), 'email_verified_at')
-                ->sortable(),
-            Column::make(__('2FA'), 'two_factor_auth_count')
-                ->sortable(),
-            Column::make(__('Roles')),
-            Column::make(__('Additional Permissions')),
-            Column::make(__('Actions')),
+            [__('Type'), 'type'],
+            [__('Name'), 'name'],
+            [__('E-mail'), 'email'],
+            [__('Verified'), 'email_verified_at'],
+            [__('2FA'), 'two_factor_auth_count'],
+            [__('Roles')],
+            [__('Additional Permissions')],
+            [__('Actions')],
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.auth.user.includes.row';
     }

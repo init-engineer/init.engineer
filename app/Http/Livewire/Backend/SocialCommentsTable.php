@@ -4,55 +4,30 @@ namespace App\Http\Livewire\Backend;
 
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Comments;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
 
 /**
  * Class SocialCommentsTable.
  */
-class SocialCommentsTable extends DataTableComponent
+class SocialCommentsTable extends DataTable
 {
-    /**
-     * @var string
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var Cards
-     */
+    #[\Livewire\Attributes\Locked]
     public $cards;
 
-    /**
-     * @var array
-     */
-    protected $options = [
-        // The class set on the table when using bootstrap
-        'bootstrap.classes.table' => 'table table-striped',
-
-        // Whether or not the table is wrapped in a `.container-fluid` or not
-        'bootstrap.container' => false,
-    ];
-
-    /**
-     * @param string $status
-     * @param Cards $cards
-     *
-     * @return void
-     */
     public function mount($status = 'active', $cards = null): void
     {
         $this->status = $status;
 
         if (isset($cards)) {
-            $this->cards = Cards::find($cards);
+            $this->cards = Cards::findOrFail($cards);
         }
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         if ($this->status === 'deleted') {
             $query = Comments::onlyTrashed();
@@ -77,28 +52,18 @@ class SocialCommentsTable extends DataTableComponent
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('ID'), 'id')
-                ->sortable(),
-            Column::make(__('Platform'), 'platform')
-                ->sortable(),
-            Column::make(__('Author'), 'user_name')
-                ->sortable(),
-            Column::make(__('Content'), 'content')
-                ->sortable(),
-            Column::make(__('Actions')),
+            [__('ID'), 'id'],
+            [__('Platform'), 'platform_id'],
+            [__('Author'), 'user_name'],
+            [__('Content'), 'content'],
+            ...(\Illuminate\Support\Facades\Route::has('admin.social.comments.destroy') ? [[__('Actions')]] : []),
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.social.comments.includes.row';
     }

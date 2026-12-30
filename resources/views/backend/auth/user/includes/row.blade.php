@@ -1,31 +1,31 @@
-<x-livewire-tables::bs5.table.cell>
+<td>
     @include('backend.auth.user.includes.type', ['user' => $row])
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     {{ $row->name }}
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     <a href="mailto:{{ $row->email }}">{{ $row->email }}</a>
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     @include('backend.auth.user.includes.verified', ['user' => $row])
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     @include('backend.auth.user.includes.2fa', ['user' => $row])
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     {!! $row->roles_label !!}
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     {!! $row->permissions_label !!}
-</x-livewire-tables::bs5.table.cell>
+</td>
 
-<x-livewire-tables::bs5.table.cell>
+<td>
     @include('backend.auth.user.includes.actions', ['user' => $row])
-</x-livewire-tables::bs5.table.cell>
+</td>

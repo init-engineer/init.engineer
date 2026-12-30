@@ -4,55 +4,30 @@ namespace App\Http\Livewire\Backend;
 
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
 
 /**
  * Class SocialPlatformCardsTable.
  */
-class SocialPlatformCardsTable extends DataTableComponent
+class SocialPlatformCardsTable extends DataTable
 {
-    /**
-     * @var string
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var Cards
-     */
+    #[\Livewire\Attributes\Locked]
     public $cards;
 
-    /**
-     * @var array
-     */
-    protected $options = [
-        // The class set on the table when using bootstrap
-        'bootstrap.classes.table' => 'table table-striped',
-
-        // Whether or not the table is wrapped in a `.container-fluid` or not
-        'bootstrap.container' => false,
-    ];
-
-    /**
-     * @param string $status
-     * @param Cards $cards
-     *
-     * @return void
-     */
     public function mount($status = 'active', $cards = null): void
     {
         $this->status = $status;
 
         if (isset($cards)) {
-            $this->cards = Cards::find($cards);
+            $this->cards = Cards::findOrFail($cards);
         }
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         if ($this->status === 'deleted') {
             return Platform::onlyTrashed();
@@ -65,25 +40,17 @@ class SocialPlatformCardsTable extends DataTableComponent
         return Platform::where('active', true);
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('Name'), 'name')
-                ->sortable(),
-            Column::make(__('Type'), 'type')
-                ->sortable(),
-            Column::make(__('Active'), 'active'),
-            Column::make(__('Actions')),
+            [__('Name'), 'name'],
+            [__('Type'), 'type'],
+            [__('Active')],
+            [__('Actions')],
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.social.platform.cards.includes.row';
     }

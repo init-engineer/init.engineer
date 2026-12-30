@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domains\Auth\Http\Middleware;
 use Laravel\Passport\Passport;
+use Livewire\Livewire;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -47,5 +49,19 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Paginator::useBootstrap();
+
+        Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\Authenticate::class,
+            Middleware\AdminCheck::class,
+            Middleware\SuperAdminCheck::class,
+            Middleware\UserCheck::class,
+            Middleware\UserTypeCheck::class,
+            Middleware\PasswordExpires::class,
+            Middleware\TwoFactorAuthenticationStatus::class,
+            \Illuminate\Auth\Middleware\RequirePassword::class,
+            \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+            \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            \Spatie\Permission\Middleware\RoleMiddleware::class,
+        ]);
     }
 }

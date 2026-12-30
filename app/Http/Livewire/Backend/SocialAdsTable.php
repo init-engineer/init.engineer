@@ -3,46 +3,23 @@
 namespace App\Http\Livewire\Backend;
 
 use App\Domains\Social\Models\Ads;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
-use Rappasoft\LaravelLivewireTables\Views\Filter;
 
 /**
  * Class SocialAdsTable.
  */
-class SocialAdsTable extends DataTableComponent
+class SocialAdsTable extends DataTable
 {
-    /**
-     * @var string
-     */
+    #[\Livewire\Attributes\Locked]
     public $status;
 
-    /**
-     * @var array
-     */
-    protected $options = [
-        // The class set on the table when using bootstrap
-        'bootstrap.classes.table' => 'table table-striped',
-
-        // Whether or not the table is wrapped in a `.container-fluid` or not
-        'bootstrap.container' => false,
-    ];
-
-    /**
-     * @param string $status
-     *
-     * @return void
-     */
     public function mount($status = 'active'): void
     {
         $this->status = $status;
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         if ($this->status === 'deleted') {
             $query = Ads::onlyTrashed();
@@ -55,73 +32,54 @@ class SocialAdsTable extends DataTableComponent
         return $query
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
+            ->when($this->getFilter('render'), fn ($query, $value) => $query->where('render', $value === 'yes'))
+            ->when($this->getFilter('payment'), fn ($query, $value) => $query->where('payment', $value === 'yes'))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'));
     }
 
-    /**
-     * @return array
-     */
-    public function filters(): array
+    protected function filters(): array
     {
         return [
-            'type' => Filter::make(__('Type'))
-                ->select([
+            'type' => [__('Type'), [
                     '' => 'Any',
                     Ads::TYPE_ALL => __('Draw All'),
                     Ads::TYPE_BANNER => __('Draw Banner'),
                     Ads::TYPE_CONTENT => __('Draw Content'),
-                ]),
-            'active' => Filter::make(__('Active'))
-                ->select([
+                ]],
+            'active' => [__('Active'), [
                     '' => __('Any'),
                     'yes' => __('Yes'),
                     'no' => __('No'),
-                ]),
-            'render' => Filter::make(__('Render'))
-                ->select([
+                ]],
+            'render' => [__('Render'), [
                     '' => __('Any'),
                     'yes' => __('Rainbow'),
                     'no' => __('Grayscale'),
-                ]),
-            'payment' => Filter::make(__('Payment Status'))
-                ->select([
+                ]],
+            'payment' => [__('Payment Status'), [
                     '' => __('Any'),
                     'yes' => __('Yes'),
                     'no' => __('No'),
-                ]),
+                ]],
         ];
     }
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('Type'), 'type')
-                ->sortable(),
-            Column::make(__('Name'), 'name')
-                ->sortable(),
-            Column::make(__('Probability'), 'probability')
-                ->sortable(),
-            Column::make(__('Active'), 'active')
-                ->sortable(),
-            Column::make(__('Render'), 'render')
-                ->sortable(),
-            Column::make(__('Payment Status'), 'payment')
-                ->sortable(),
-            Column::make(__('Starts At'), 'starts_at')
-                ->sortable(),
-            Column::make(__('Ends At'), 'ends_at')
-                ->sortable(),
-            Column::make(__('Actions')),
+            [__('Type'), 'type'],
+            [__('Name'), 'name'],
+            [__('Probability'), 'probability'],
+            [__('Active'), 'active'],
+            [__('Render'), 'render'],
+            [__('Payment Status'), 'payment'],
+            [__('Starts At'), 'starts_at'],
+            [__('Ends At'), 'ends_at'],
+            [__('Actions')],
         ];
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'backend.social.ads.includes.row';
     }

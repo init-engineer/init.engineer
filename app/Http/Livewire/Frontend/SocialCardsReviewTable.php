@@ -4,46 +4,30 @@ namespace App\Http\Livewire\Frontend;
 
 use App\Domains\Social\Models\Cards;
 use Carbon\Carbon;
+use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
-use Rappasoft\LaravelLivewireTables\DataTableComponent;
-use Rappasoft\LaravelLivewireTables\Views\Column;
 
 /**
  * Class SocialCardsReviewTable.
  */
-class SocialCardsReviewTable extends DataTableComponent
+class SocialCardsReviewTable extends DataTable
 {
-    /**
-     * Livewire Datatable default sort column.
-     */
-    public string $defaultSortColumn = 'created_at';
+    protected string $defaultSortColumn = 'created_at';
 
-    /**
-     * Livewire Datatable default sort direction.
-     */
-    public string $defaultSortDirection = 'desc';
+    protected string $defaultSortDirection = 'desc';
 
-    /**
-     * @return array
-     */
-    public function columns(): array
+    protected function columns(): array
     {
         return [
-            Column::make(__('ID'), 'id')
-                ->sortable(),
-            Column::make(__('Picture')),
-            Column::make(__('Content'), 'content')
-                ->sortable(),
-            Column::make(__('Vote')),
-            Column::make(__('Created At'), 'created_at')
-                ->sortable(),
+            [__('ID'), 'id'],
+            [__('Picture')],
+            [__('Content'), 'content'],
+            [__('Vote')],
+            [__('Created At'), 'created_at'],
         ];
     }
 
-    /**
-     * @return Builder
-     */
-    public function query(): Builder
+    protected function query(): Builder
     {
         return Cards::whereDate('created_at', '>=', Carbon::now()->subDays(14))
             ->active(false)
@@ -51,10 +35,7 @@ class SocialCardsReviewTable extends DataTableComponent
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term));
     }
 
-    /**
-     * @return string
-     */
-    public function rowView(): string
+    protected function rowView(): string
     {
         return 'frontend.social.cards.includes.review';
     }
