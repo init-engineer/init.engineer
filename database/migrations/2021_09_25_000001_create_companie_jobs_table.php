@@ -2,6 +2,7 @@
 
 use App\Domains\Companie\Models\CompanieJobs;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -65,7 +66,8 @@ class CreateCompanieJobsTable extends Migration
             $table->json('picture')->comment('成員大頭貼圖片資訊');
             $table->string('name')->comment('名稱');
             $table->string('office')->comment('職稱');
-            $table->longText('about')->default('Undefined.')->comment('關於我');
+            // MySQL requires an expression for a LONGTEXT default.
+            $table->longText('about')->default(new Expression("('Undefined.')"))->comment('關於我');
             $table->timestamps();
             $table->softDeletes();
 
