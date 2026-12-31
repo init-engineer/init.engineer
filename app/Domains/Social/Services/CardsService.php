@@ -131,7 +131,6 @@ class CardsService extends BaseService
         try {
             $cards->update([
                 'content' => $data['content'],
-                'config' => $data['config'],
             ]);
         } catch (Exception $e) {
             DB::rollBack();

@@ -6,16 +6,20 @@
 </td>
 
 <td>
-    <a href="{{ route('admin.auth.user.show', ['user' => $row->model]) }}" class="d-flex text-muted">
-        <img src="{{ $row->model->avatar }}" class="bd-placeholder-img flex-shrink-0 me-2 rounded" width="48" height="48">
+    @if ($row->model)
+        <a href="{{ route('admin.auth.user.show', ['user' => $row->model]) }}" class="d-flex text-muted">
+            <img src="{{ $row->model->avatar }}" class="bd-placeholder-img flex-shrink-0 me-2 rounded" width="48" height="48">
 
-        <div class="pl-2 pt-1 mb-0 w-100">
-            <div class="d-flex justify-content-between">
-                <strong class="text-gray-dark">{{ $row->model->name }}</strong>
+            <div class="pl-2 pt-1 mb-0 w-100">
+                <div class="d-flex justify-content-between">
+                    <strong class="text-gray-dark">{{ $row->model->name }}</strong>
+                </div>
+                <span class="d-block">{{ $row->model->email }}</span>
             </div>
-            <span class="d-block">{{ $row->model->email }}</span>
-        </div>
-    </a>
+        </a>
+    @else
+        —
+    @endif
 </td>
 
 <td>
@@ -26,14 +30,16 @@
     <p style="max-width: 320px;">{{ Str::limit($row->content, 191, '...') }}</p>
 </td>
 
-<td>
-    @include('backend.social.cards.includes.platform', ['cards' => $row])
-</td>
+@if ($this->showPlatform)
+    <td>
+        @include('backend.social.cards.includes.platform', ['cards' => $row])
+    </td>
+@endif
 
 <td>
     <div style="position: inherit;">
-        <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: inherit;">{{ $row->created_at->toDateString() }}</strong>
-        <span style="font-size: 12px; font-weight: 400; color: #aab8c2;">{{ $row->created_at->diffForHumans() }}</span>
+        <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: inherit;">{{ $row->created_at?->toDateString() ?? '—' }}</strong>
+        <span style="font-size: 12px; font-weight: 400; color: #aab8c2;">{{ $row->created_at?->diffForHumans() }}</span>
     </div>
 </td>
 

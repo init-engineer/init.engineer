@@ -16,9 +16,13 @@
             <div class="row">
                 <div class="col-3">
                     <div class="text-center">
-                        <img src="{{ $cards->model->avatar }}" class="img-circle img-thumbnail" style="height: 128px; width: 128px; object-fit: cover;" alt="avatar">
-                        <h1>{{ $cards->model->name }}</h1>
-                        <h6>{{ $cards->model->email }}</h6>
+                        @if ($cards->model)
+                            <img src="{{ $cards->model->avatar }}" class="img-circle img-thumbnail" style="height: 128px; width: 128px; object-fit: cover;" alt="avatar">
+                            <h1>{{ $cards->model->name }}</h1>
+                            <h6>{{ $cards->model->email }}</h6>
+                        @else
+                            —
+                        @endif
                     </div>
                 </div><!-- col-3 -->
 
@@ -50,8 +54,8 @@
 
         <x-slot name="footer">
             <small class="float-right text-muted">
-                <strong>@lang('Cards Created'):</strong> @displayDate($cards->created_at) ({{ $cards->created_at->diffForHumans() }}),
-                <strong>@lang('Last Updated'):</strong> @displayDate($cards->updated_at) ({{ $cards->updated_at->diffForHumans() }})
+                <strong>@lang('Cards Created'):</strong> @displayDate($cards->created_at) ({{ $cards->created_at?->diffForHumans() ?? '—' }}),
+                <strong>@lang('Last Updated'):</strong> @displayDate($cards->updated_at) ({{ $cards->updated_at?->diffForHumans() ?? '—' }})
 
                 @if($cards->trashed())
                     <strong>@lang('Cards Deleted'):</strong> @displayDate($cards->deleted_at) ({{ $cards->deleted_at->diffForHumans() }})

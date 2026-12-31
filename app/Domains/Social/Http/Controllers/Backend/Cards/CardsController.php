@@ -2,10 +2,7 @@
 
 namespace App\Domains\Social\Http\Controllers\Backend\Cards;
 
-use App\Domains\Social\Http\Requests\Backend\Cards\DeleteCardsRequest;
-use App\Domains\Social\Http\Requests\Backend\Cards\EditCardsRequest;
 use App\Domains\Social\Http\Requests\Backend\Cards\StoreCardsRequest;
-use App\Domains\Social\Http\Requests\Backend\Cards\UpdateCardsRequest;
 use App\Domains\Social\Jobs\Publish\BskyPublishJob;
 use App\Domains\Social\Jobs\Publish\DiscordPublishJob;
 use App\Domains\Social\Jobs\Publish\FacebookPublishJob;
@@ -17,6 +14,7 @@ use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\CardsService;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 
 /**
  * Class CardsController.
@@ -80,12 +78,11 @@ class CardsController extends Controller
     }
 
     /**
-     * @param EditCardsRequest $request
      * @param Cards $cards
      *
      * @return mixed
      */
-    public function edit(EditCardsRequest $request, Cards $cards)
+    public function edit(Cards $cards)
     {
         return view('backend.social.cards.edit')
             ->with('cards', $cards);
@@ -266,28 +263,37 @@ class CardsController extends Controller
     }
 
     /**
-     * @param UpdateCardsRequest $request
+     * @param Request $request
      * @param Cards $cards
      *
      * @return mixed
      * @throws \Throwable
      */
-    public function update(UpdateCardsRequest $request, Cards $cards)
+    public function update(Request $request, Cards $cards)
     {
-        $this->cardsService->update($cards, $request->validated());
+        // These routes manage the original submission, never a platform-specific post.
+        $this->cardsService->update($cards, $request->validate([
+            'content' => ['required', 'string', 'max:4096'],
+            'platform_id' => ['missing'],
+        ]));
+
+        if ($cards->isInactive() && $request->user()->can('admin.social.cards.reactivate')) {
+            return redirect()->route('admin.social.cards.deactivated')->withFlashSuccess(__('The cards was successfully updated.'));
+        }
 
         return redirect()->route('admin.social.cards.show', $cards)->withFlashSuccess(__('The cards was successfully updated.'));
     }
 
     /**
-     * @param DeleteCardsRequest $request
+     * @param Request $request
      * @param Cards $cards
      *
      * @return mixed
      * @throws \App\Exceptions\GeneralException
      */
-    public function destroy(DeleteCardsRequest $request, Cards $cards)
+    public function destroy(Request $request, Cards $cards)
     {
+        $request->validate(['platform_id' => ['missing']]);
         $this->cardsService->delete($cards);
 
         return redirect()->route('admin.social.cards.deleted')->withFlashSuccess(__('The cards was successfully deleted.'));

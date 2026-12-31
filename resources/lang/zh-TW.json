@@ -289,6 +289,7 @@
                 "Update Cards": "更新社群平台文章",
                 "Delete Cards": "刪除社群平台文章",
                 "Deactivated Cards": "停用社群平台文章",
+                "Deleted Cards": "已刪除的社群平台文章",
 
             "Social Platform Button": "社群平台按鈕",
                 "Create Platform": "新增社群平台",
@@ -346,6 +347,10 @@
                 "The ads was successfully deleted.": "廣告已成功刪除。",
                 "The ads was successfully restored.": "廣告已成功還原。",
                 "The ads was permanently deleted.": "廣告已被永久刪除。",
+
+            "Alerts - Backend - Cards": "Alerts - Backend - Cards",
+                "The cards was successfully updated.": "社群平台文章已成功更新。",
+                "The cards was successfully deleted.": "文章已移至「已刪除的社群平台文章」。",
 
             "Alerts - Backend - Platform": "Alerts - Backend - Platform",
                 "The platform was successfully updated.": "社群平台已成功更新。",

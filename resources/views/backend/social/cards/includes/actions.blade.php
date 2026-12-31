@@ -14,7 +14,9 @@
         :text="__('Permanently Delete')" />
 @else
     <x-utils.view-button :href="route('admin.social.cards.show', $cards)" />
-    <x-utils.edit-button :href="route('admin.social.cards.edit', $cards)" />
+    @role(config('boilerplate.access.role.social_admin'))
+        <x-utils.edit-button :href="route('admin.social.cards.edit', $cards)" />
+    @endrole
 
     @if (! $cards->isActive())
         <x-utils.form-button
@@ -29,7 +31,9 @@
         </x-utils.form-button>
     @endif
 
-    <x-utils.delete-button :href="route('admin.social.cards.destroy', $cards)" />
+    @role(config('boilerplate.access.role.social_admin'))
+        <x-utils.delete-button :href="route('admin.social.cards.destroy', $cards)" />
+    @endrole
 
     @if ($cards->isActive())
         <div class="dropdown d-inline-block">
