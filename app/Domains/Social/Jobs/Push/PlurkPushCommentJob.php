@@ -4,7 +4,6 @@ namespace App\Domains\Social\Jobs\Push;
 
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,7 +17,8 @@ use Illuminate\Support\Facades\Http;
  */
 class PlurkPushCommentJob implements ShouldQueue
 {
-    use Dispatchable,
+    use ChecksPromotion,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
@@ -49,8 +49,7 @@ class PlurkPushCommentJob implements ShouldQueue
      */
     public function __construct(Platform $platform, PlatformCards $platformCard, string $content)
     {
-        $this->platform = $platform;
-        $this->platformCard = $platformCard;
+        $this->rememberDestination($platform, $platformCard);
         $this->content = $content;
     }
 
@@ -64,7 +63,7 @@ class PlurkPushCommentJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->platformCard->card()->first()?->canBePublished()) {
+        if (!$this->claimComment(Platform::TYPE_PLURK, $this->content)) {
             return;
         }
 
@@ -82,15 +81,10 @@ class PlurkPushCommentJob implements ShouldQueue
              */
             activity('social cards - plurk push content error')
                 ->performedOn($this->platformCard)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
-
-        /**
-         * 透過 Guzzle 的 HandlerStack 來建立堆疊
-         */
-        $stack = HandlerStack::create();
 
         /**
          * 透過 Guzzle 的 OAuth1 來建立請求
@@ -101,7 +95,6 @@ class PlurkPushCommentJob implements ShouldQueue
             'token'           => $this->platform->config['access_token'],
             'token_secret'    => $this->platform->config['access_token_secret'],
         ]);
-        $stack->push($middleware);
 
         /**
          * 開始執行呼叫
@@ -109,7 +102,6 @@ class PlurkPushCommentJob implements ShouldQueue
         $client = Http::withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://www.plurk.com',
-                'handler' => $stack,
                 'auth' => 'oauth',
             ]);
 
@@ -128,7 +120,7 @@ class PlurkPushCommentJob implements ShouldQueue
          */
         activity('social cards - plurk push content')
             ->performedOn($this->platformCard)
-            ->log($response->body());
+            ->log('HTTP ' . $response->status());
 
         return;
     }

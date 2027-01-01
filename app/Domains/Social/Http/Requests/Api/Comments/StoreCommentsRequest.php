@@ -27,7 +27,8 @@ class StoreCommentsRequest extends FormRequest
     public function rules()
     {
         return [
-            'comments' => ['required', 'string', 'min:6'],
+            'comments' => ['required', 'string', 'min:6', 'max:4096'],
+            'reply' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

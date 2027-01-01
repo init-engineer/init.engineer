@@ -3,14 +3,14 @@
 namespace App\Domains\Social\Jobs\Publish;
 
 use App\Domains\Social\Jobs\Push\PlurkPushCommentJob;
-use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\CardDelivery;
 use App\Domains\Social\Services\Content\ContentFluent;
 use App\Domains\Social\Services\PlatformCardService;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -22,38 +22,15 @@ use Illuminate\Support\Str;
 /**
  * Class PlurkPublishJob.
  *
- * @implements ShouldQueue
+ * @implements ShouldQueue, ShouldBeUnique
  */
-class PlurkPublishJob implements ShouldQueue
+class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable,
+    use ChecksPublication,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
-
-    /**
-     * @var Cards
-     */
-    protected $cards;
-
-    /**
-     * @var Platform
-     */
-    protected $platform;
-
-    /**
-     * Create a new job instance.
-     *
-     * @param Cards $cards
-     * @param Platform $platform
-     *
-     * @return void
-     */
-    public function __construct(Cards $cards, Platform $platform)
-    {
-        $this->cards = $cards;
-        $this->platform = $platform;
-    }
 
     /**
      * Execute the job.
@@ -65,7 +42,7 @@ class PlurkPublishJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->cards->canBePublished()) {
+        if (!$this->ready(start: true)) {
             return;
         }
 
@@ -83,7 +60,7 @@ class PlurkPublishJob implements ShouldQueue
              */
             activity('social cards - publish error')
                 ->performedOn($this->cards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -96,11 +73,6 @@ class PlurkPublishJob implements ShouldQueue
         $platformCardService = $container->make(PlatformCardService::class);
 
         /**
-         * 透過 Guzzle 的 HandlerStack 來建立堆疊
-         */
-        $stack = HandlerStack::create();
-
-        /**
          * 透過 Guzzle 的 OAuth1 來建立請求
          */
         $middleware = new Oauth1([
@@ -109,7 +81,6 @@ class PlurkPublishJob implements ShouldQueue
             'token'           => $this->platform->config['access_token'],
             'token_secret'    => $this->platform->config['access_token_secret'],
         ]);
-        $stack->push($middleware);
 
         /**
          * 開始執行通知
@@ -117,32 +88,20 @@ class PlurkPublishJob implements ShouldQueue
         $client = Http::withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://www.plurk.com',
-                'handler' => $stack,
                 'auth' => 'oauth',
             ]);
-
-        /**
-         * 判斷文章是否已經發表出去
-         */
-        if ($platformCard = $platformCardService->findPlatformCardById($this->platform->id, $this->cards->id)) {
-            /**
-             * 在這個 Plurk 已經將文章發表出去，並且記錄起來了
-             */
-            activity('social cards - plurk post published')
-                ->performedOn($this->cards)
-                ->log(json_encode($platformCard));
-
-            return;
-        }
 
         /**
          * 先將圖片透過 multipart/form-data 的方式上傳到 Plurk
          */
         $pictureArray = explode('/', $this->cards->getPicture());
+        if (!$this->ready()) {
+            return;
+        }
         $pictureResponse = $client->asMultipart()->post('/APP/Timeline/uploadPicture', [
             [
                 'name' => 'image',
-                'contents' => Storage::get(str_replace(appUrl() . '/storage', 'public', $this->cards->getPicture())),
+                'contents' => Storage::disk('local')->get($this->cards->pictureStoragePath()),
                 'filename' => array_pop($pictureArray),
             ],
         ]);
@@ -152,7 +111,7 @@ class PlurkPublishJob implements ShouldQueue
          */
         activity('social cards - plurk publish - picture')
             ->performedOn($this->cards)
-            ->log($pictureResponse->body());
+            ->log('HTTP ' . $pictureResponse->status());
 
         /**
          * 整理文章通知的內容
@@ -167,6 +126,9 @@ class PlurkPublishJob implements ShouldQueue
         /**
          * 將圖片拼到噗文當中發表出去
          */
+        if (!$this->ready(claim: true)) {
+            return;
+        }
         $plurkResponse = $client->post('/APP/Timeline/plurkAdd', [
             'content' => $content,
             'qualifier' => 'says',
@@ -178,7 +140,7 @@ class PlurkPublishJob implements ShouldQueue
          */
         activity('social cards - plurk publish - plurk')
             ->performedOn($this->cards)
-            ->log($plurkResponse->body());
+            ->log('HTTP ' . $plurkResponse->status());
 
         /**
          * 建立 PlatformCards 紀錄
@@ -199,7 +161,12 @@ class PlurkPublishJob implements ShouldQueue
          */
         activity('social cards - plurk platform card')
             ->performedOn($platformCard)
-            ->log(json_encode($platformCard));
+            ->log('Recorded platform link');
+
+        if ($this->platform->action !== Platform::ACTION_PUBLISH
+            || !app(CardDelivery::class)->eligible($this->cards->id, Platform::ACTION_PUBLISH)) {
+            return;
+        }
 
         /**
          * 建立 Discord 宣傳內容

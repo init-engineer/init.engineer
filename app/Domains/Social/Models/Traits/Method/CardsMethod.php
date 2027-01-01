@@ -3,6 +3,7 @@
 namespace App\Domains\Social\Models\Traits\Method;
 
 use App\Domains\Auth\Models\User;
+use App\Domains\Social\Services\Moderation\ModerationGate;
 
 /**
  * Trait CardsMethod.
@@ -39,9 +40,15 @@ trait CardsMethod
             return false;
         }
 
-        // Approval and queued delivery can happen long after submission.
-        // Never reuse the author relation cached when the card was submitted.
-        return $this->model()->without(['roles', 'permissions'])->first()?->canSubmitContent() ?? false;
+        // Ignore cached relations and stale models held by queue workers.
+        $current = self::publish()->find($this->id, ['id', 'model_type', 'model_id']);
+        if (!$current || $current->model_type !== User::class || $current->model_id !== $this->model_id) {
+            return false;
+        }
+
+        $author = User::withoutEagerLoads()->find($current->model_id);
+
+        return $author?->canSubmitContent() && !app(ModerationGate::class)->suspended($author);
     }
 
     /**

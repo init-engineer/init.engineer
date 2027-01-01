@@ -10,6 +10,7 @@ use App\Domains\Social\Jobs\Comments\TumblrCommentsJob;
 use App\Domains\Social\Jobs\Comments\TwitterCommentsJob;
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\CardDelivery;
 use App\Domains\Social\Services\CommentsService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -78,8 +79,16 @@ class PlatformCommentsUpdate extends Command
         $indexFirst = Cards::orderBy('id', 'desc')->pluck('id')->first();
         $indexList = Cards::where('id', '>=', $indexCache)->pluck('id')->take($this->rowSize)->all();
         foreach ($indexList as $index) {
-            $cards = Cards::find($index);
-            foreach ($cards->platformCards as $platformCard) {
+            $cards = app(CardDelivery::class)->eligible($index, Platform::ACTION_PUBLISH);
+            if (!$cards) {
+                continue;
+            }
+            foreach ($cards->platformCards()->where('active', true)->get() as $platformCard) {
+                $platform = $platformCard->platform;
+                if (!$platform?->active || $platform->type !== $platformCard->platform_type
+                    || $platform->action !== Platform::ACTION_PUBLISH) {
+                    continue;
+                }
                 /**
                  * 針對 Platform 去推送不同的 Jobs 更新
                  */

@@ -7,6 +7,8 @@ use App\Domains\Social\Models\Traits\Method\CardsMethod;
 use App\Domains\Social\Models\Traits\Relationship\CardsRelationship;
 use App\Domains\Social\Models\Traits\Scope\CardsScope;
 use App\Domains\Social\Notifications\Frontend\PublishNotification;
+use App\Domains\Social\Services\CardDelivery;
+use App\Domains\Social\Services\Moderation\ModerationGate;
 use App\Models\Traits\Config;
 use App\Models\Traits\Picture;
 use App\Models\Traits\Uuid;
@@ -27,7 +29,26 @@ class Cards extends Model
         CardsScope,
         Config,
         Picture,
-        Uuid;
+        Uuid {
+            Picture::getPicture as private legacyPicture;
+        }
+
+    public function getPicture(): string
+    {
+        if (str_starts_with($this->picture['local'] ?? '', 'private/cards/')) {
+            return route('frontend.social.cards.media', [$this->id, basename($this->picture['local'])]);
+        }
+
+        return $this->legacyPicture();
+    }
+
+    public function pictureStoragePath(): string
+    {
+        $local = $this->picture['local'] ?? '';
+
+        return str_starts_with($local, 'private/cards/')
+            ? $local : str_replace(appUrl().'/storage', 'public', $this->getPicture());
+    }
 
     /**
      * The table associated with the model.
@@ -35,6 +56,12 @@ class Cards extends Model
      * @var string
      */
     protected $table = 'social_cards';
+
+    protected static function booted(): void
+    {
+        // Applies to route binding, home, crowd review, Livewire and scheduled queries.
+        static::addGlobalScope('moderation', fn ($query) => ModerationGate::unrestricted($query));
+    }
 
     /**
      * Indicates if the model should be timestamped.
@@ -112,7 +139,14 @@ class Cards extends Model
      */
     public function sendPublishNotification(): void
     {
-        $this->notify(new PublishNotification($this->model, $this));
+        $delivery = app(CardDelivery::class);
+        $current = $delivery->eligible($this->id, Platform::ACTION_PUBLISH);
+        if ($current && $delivery->claim($current, null, 'approval')) {
+            $current = $delivery->eligible($this->id, Platform::ACTION_PUBLISH);
+            if ($current?->model && $current->model->canSubmitContent()) {
+                $current->notify(new PublishNotification($current->model, $current));
+            }
+        }
     }
 
     /**

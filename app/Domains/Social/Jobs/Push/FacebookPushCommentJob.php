@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Http;
  */
 class FacebookPushCommentJob implements ShouldQueue
 {
-    use Dispatchable,
+    use ChecksPromotion,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
@@ -49,8 +50,7 @@ class FacebookPushCommentJob implements ShouldQueue
      */
     public function __construct(Platform $platform, PlatformCards $platformCard, string $message)
     {
-        $this->platform = $platform;
-        $this->platformCard = $platformCard;
+        $this->rememberDestination($platform, $platformCard);
         $this->message = $message;
     }
 
@@ -64,7 +64,7 @@ class FacebookPushCommentJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->platformCard->card()->first()?->canBePublished()) {
+        if (!$this->claimComment(Platform::TYPE_FACEBOOK, $this->message)) {
             return;
         }
 
@@ -78,7 +78,7 @@ class FacebookPushCommentJob implements ShouldQueue
              */
             activity('social cards - facebook push message error')
                 ->performedOn($this->platformCard)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -97,7 +97,7 @@ class FacebookPushCommentJob implements ShouldQueue
          */
         activity('social cards - facebook push message')
             ->performedOn($this->platformCard)
-            ->log($response->body());
+            ->log('HTTP ' . $response->status());
 
         return;
     }

@@ -2,11 +2,11 @@
 
 namespace App\Domains\Social\Jobs\Publish;
 
-use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\PlatformCardService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -17,38 +17,15 @@ use Illuminate\Support\Str;
 /**
  * Class DiscordPublishJob.
  *
- * @implements ShouldQueue
+ * @implements ShouldQueue, ShouldBeUnique
  */
-class DiscordPublishJob implements ShouldQueue
+class DiscordPublishJob implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable,
+    use ChecksPublication,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
-
-    /**
-     * @var Cards
-     */
-    protected $cards;
-
-    /**
-     * @var Platform
-     */
-    protected $platform;
-
-    /**
-     * Create a new job instance.
-     *
-     * @param Cards $cards
-     * @param Platform $platform
-     *
-     * @return void
-     */
-    public function __construct(Cards $cards, Platform $platform)
-    {
-        $this->cards = $cards;
-        $this->platform = $platform;
-    }
 
     /**
      * Execute the job.
@@ -60,7 +37,7 @@ class DiscordPublishJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->cards->canBePublished()) {
+        if (!$this->ready(start: true)) {
             return;
         }
 
@@ -73,7 +50,7 @@ class DiscordPublishJob implements ShouldQueue
              */
             activity('social cards - publish error')
                 ->performedOn($this->cards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -85,23 +62,12 @@ class DiscordPublishJob implements ShouldQueue
         $platformCardService = $container->make(PlatformCardService::class);
 
         /**
-         * 判斷文章是否已經發表出去
-         */
-        if ($platformCard = $platformCardService->findPlatformCardById($this->platform->id, $this->cards->id)) {
-            /**
-             * 在這個 Discord 已經將文章發表出去，並且記錄起來了
-             */
-            activity('social cards - discord post published')
-                ->performedOn($this->cards)
-                ->log(json_encode($platformCard));
-
-            return;
-        }
-
-        /**
          * 開始執行通知
          */
         $url = $this->platform->config['webhook'];
+        if (!$this->ready(claim: true)) {
+            return;
+        }
         $response = Http::post($url . '?wait=1', [
             'embeds' => [
                 [
@@ -122,7 +88,7 @@ class DiscordPublishJob implements ShouldQueue
          */
         activity('social cards - discord publish')
             ->performedOn($this->cards)
-            ->log($response->body());
+            ->log('HTTP ' . $response->status());
 
         /**
          * 建立 PlatformCards 紀錄
@@ -145,7 +111,7 @@ class DiscordPublishJob implements ShouldQueue
          */
         activity('social cards - discord platform card')
             ->performedOn($platformCard)
-            ->log(json_encode($platformCard));
+            ->log('Recorded platform link');
 
         return;
     }

@@ -8,13 +8,15 @@ use App\Domains\Auth\Models\User;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Foundation\Testing\Attributes\Seed;
 
 /**
  * Class TestCase.
  *
  * @extends BaseTestCase
  */
+// Seed before opening the per-test transaction. MySQL TRUNCATE implicitly commits it otherwise.
+#[Seed]
 abstract class TestCase extends BaseTestCase
 {
     use CreatesApplication,
@@ -30,8 +32,6 @@ abstract class TestCase extends BaseTestCase
         // Keep password validation offline. Only the external breach lookup is stubbed.
         $this->mock(\Illuminate\Contracts\Validation\UncompromisedVerifier::class)
             ->shouldReceive('verify')->andReturn(true);
-
-        Artisan::call('db:seed');
 
         $this->withoutMiddleware(RequirePassword::class);
         $this->withoutMiddleware(TwoFactorAuthenticationStatus::class);

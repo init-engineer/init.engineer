@@ -15,13 +15,13 @@
                         <div ref="stepBody" class="col2 stepBody">
                             <div class="stepTitle">Step 1 - 編輯文章內容</div>
                             <div class="content">
-                                <div class="inputGroup">
+                                <div class="inputGroup" :class="{ 'js-focus': content }">
                                     <label for="name">跟大家分享你的靠北事吧。</label>
                                     <textarea class="form-control cards-editor" rows="8" minlength="30" maxlength="4096"
-                                        v-model="content" required @keyup="onKeyupListener($event)"></textarea>
+                                        v-model="content" required></textarea>
                                 </div>
                                 <div class="buttons pt-2">
-                                    <button class="next" disabled>下一步</button>
+                                    <button class="next" :disabled="content.trim().length < 30">下一步</button>
                                 </div>
                             </div>
                         </div>
@@ -266,14 +266,15 @@
                             <div class="stepTitle">Step 5 - 最後確認</div>
                             <div class="content">
                                 <article-preview :content="content" :theme="selector.theme" :font="selector.font" />
-                                <div class="pt-2" v-if="final !== 'success'">
+                                <div class="pt-2" v-if="final === null || final === 'submit'">
                                     <h3 class="w-100">
                                         好棒，接下來我們只要「送出投稿」就可以了！
                                     </h3>
                                     <div class="buttons">
                                         <button type="button" class="submit btn yes" @click="submitForm()"
-                                            :disabled="final !== null">
-                                            <div v-if="final === null">送出投稿</div>
+                                            :disabled="final !== null || retryAfter > 0">
+                                            <div v-if="retryAfter">{{ retryAfter }} 秒後可重試</div>
+                                            <div v-else-if="final === null">送出投稿</div>
                                             <div v-else>
                                                 <span class="spinner-border spinner-border-sm" role="status"
                                                     aria-hidden="true"></span>
@@ -306,7 +307,11 @@
                         <div ref="stepBody" class="col2 stepBody">
                             <div class="stepTitle">Step 6 - 完成</div>
                             <div class="content">
-                                <div class="col-md-8 offset-md-2 mb-3" id="flowchart">
+                                <div v-if="final === 'held'" role="status">
+                                    <h3>投稿待審</h3>
+                                    <p>已送交人工複核，通過前不會公開。您不需要再次投稿。</p>
+                                </div>
+                                <div v-else class="col-md-8 offset-md-2 mb-3" id="flowchart">
                                     <div class="row">
                                         <ul class="col-12">
                                             <li class="flow-step flow-light">文章投稿</li>
@@ -388,7 +393,8 @@
 
 <script>
 import ArticlePreview from "./ArticlePreview.vue";
-import { promptForVerification } from "./verification";
+import { submitPublication } from "./publish.js";
+import { stopCountdown } from "../../submission.js";
 
 export default {
     name: "PublishArticle",
@@ -403,6 +409,7 @@ export default {
             content: "",
             consent: false,
             final: null,
+            retryAfter: 0,
             selector: {
                 theme: "black-green",
                 font: "auraka",
@@ -452,50 +459,10 @@ export default {
         // 預設打開 Step 1
         this.changeSteps(this.$refs.listItem1, this.$refs.listItem1);
     },
+    beforeUnmount() {
+        stopCountdown(this);
+    },
     methods: {
-        /**
-         * 內容更新的觸發事件
-         *
-         * @param elements event
-         *
-         * @return void
-         */
-        onKeyupListener(event) {
-            // 用 keyup 為每個 input 添加焦點
-            const inputWrapper = event.target.closest(".inputGroup");
-            const nextButton = inputWrapper
-                .closest(".stepBody")
-                .querySelector(".next");
-
-            // 如果是同意內容守則，內容守則被同意了則啟用下一步按鈕
-            if (this.consent) {
-                return (nextButton.disabled = false);
-            }
-
-            // 如果沒有 value，則移除焦點，禁用下一步按鈕並 return
-            if (!event.target.value) {
-                inputWrapper.closest(".listItem").classList.remove("done");
-                inputWrapper.classList.remove("js-focus");
-                return (nextButton.disabled = true);
-            }
-            inputWrapper.classList.add("js-focus");
-
-            // 如果仍有輸入為空，則禁用下一個按鈕
-            if (
-                inputWrapper.nextElementSibling.classList.contains("inputGroup") &&
-                !inputWrapper.nextElementSibling.querySelector("input").value
-            ) {
-                return;
-            }
-
-            // 如果主要內容輸入長度小於 30 字元
-            if (this.content.length < 30) {
-                return;
-            }
-
-            // 否則啟用下一步按鈕
-            nextButton.disabled = false;
-        },
         /**
          * 按鈕點擊的觸發事件
          *
@@ -518,51 +485,11 @@ export default {
                     ? this.changeSteps(currentStep, currentStep.previousElementSibling)
                     : null;
         },
-        /**
-         * 當使用者按下投稿的按鈕後，執行圖片投稿的動作
-         *
-         * @return void
-         */
         submitForm() {
-            // 將目前狀態改為發送表單當中
-            this.final = "submit";
-
-            // 彙整資料格式並執行呼叫 API
-            let self = this;
-            let data = {
-                content: self.content,
-                config: {
-                    theme: self.selector.theme,
-                    font: self.selector.font,
-                },
-            };
-            axios
-                .post(`/api/social/cards/publish/article`, data)
-                .then((response) => {
-                    // 圖片投稿成功，將目前狀態改為發表成功，將頁面移動到完成頁面
-                    self.final = "success";
-                    self.changeSteps(self.$refs.listItem5, self.$refs.listItem6);
-
-                    // 取出投稿編號，並顯示訊息給使用者看
-                    let id = response.data.data.id;
-                    Swal.fire(
-                        "您成功投稿圖片了！",
-                        `您的文章編號為<a href="/cards/show/${id}"> ${id}(#${id.toString(
-                            36
-                        )}) </a>您的投稿接下來會進入<a href="/cards/review">群眾審核系統</a>當中等待審核，這項系統是所有人都能參與的，您也可以投票給自己投稿的文章，加速文章被發表的速度。`,
-                        "success"
-                    );
-                })
-                // 圖片投稿失敗，將目前裝態改為初始狀態，並顯示 Error 通知
-                .catch((error) => {
-                    self.final = null;
-                    if (promptForVerification(error)) return;
-                    Swal.fire(
-                        "噢噗！怪怪的？",
-                        '投稿文章時發生了一些錯誤，可以的話，把這項問題拿到<a href="https://github.com/init-engineer/init.engineer"> GitHub repo </a>發個 issue 給我，謝謝你 m(_ _)m',
-                        "error"
-                    );
-                });
+            return submitPublication(this, "article", {
+                content: this.content,
+                config: { theme: this.selector.theme, font: this.selector.font },
+            });
         },
         /**
          * 計算 Step 需要關閉及展開的頁面高度

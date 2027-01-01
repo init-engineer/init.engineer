@@ -25,9 +25,10 @@
         <button
           class="btn btn-info btn-lg"
           @click="submit()"
-          :disabled="comments.length < 6 || status === 'submit'"
+          :disabled="comments.trim().length < 6 || status === 'submit' || retryAfter > 0"
         >
-          <div v-if="status === 'wait'">送出</div>
+          <div v-if="retryAfter">{{ retryAfter }} 秒後可重試</div>
+          <div v-else-if="status === 'wait'">送出</div>
           <div v-else>
             <span
               class="spinner-border spinner-border-sm"
@@ -40,8 +41,7 @@
       </div>
     </div>
 
-    <!-- 假的即時渲染 -->
-    <div class="media" v-for="(c, index) in comment" v-bind:key="index">
+    <div class="media" v-for="c in comment" :key="c.id">
       <img
         class="rounded mr-2"
         style="width: 48px; height: 48px"
@@ -53,7 +53,7 @@
           <h5 class="float-left mt-0">{{ c.user_name }}</h5>
           <p class="float-right mt-0">{{ c.created_at }}</p>
         </div>
-        <p>{{ c.content }}</p>
+        <UserText :text="c.content" />
       </div>
     </div>
   </div>
@@ -61,9 +61,13 @@
 
 <script>
 import { promptForVerification } from "./verification";
+import { postWithChallenge } from "../../riskChallenge.js";
+import { showSubmissionError, stopCountdown } from "../../submission.js";
+import UserText from "./UserText.vue";
 
 export default {
   name: "CommentsReply",
+  components: { UserText },
   props: {
     cid: {
       type: Number,
@@ -83,30 +87,44 @@ export default {
       comments: "",
       comment: [],
       status: "wait",
+      retryAfter: 0,
     };
   },
+  beforeUnmount() {
+    stopCountdown(this);
+  },
   methods: {
-    submit() {
-      let self = this;
-      let data = { comments: self.comments };
-      self.status = "submit";
-      axios
-        .post(`/api/social/cards/${this.cid}/comments`, data)
-        .then(function (response) {
-          self.comments = "";
-          self.status = "wait";
-          self.comment.unshift(response.data.data);
-        })
-        .catch(function (error) {
-          self.status = "wait";
-          if (promptForVerification(error)) return;
-          Swal.fire(
-            "噢噗！怪怪的？",
-            '留言時發生了一些錯誤，可以的話，把這項問題拿到<a href="https://github.com/init-engineer/init.engineer"> GitHub repo </a>發個 issue 給我，謝謝你 m(_ _)m',
-            "error"
-          );
-        });
+    async submit() {
+      if (this.status !== "wait" || this.retryAfter) return;
+      const comments = this.comments;
+      this.status = "submit";
+      try {
+        const response = await postWithChallenge(this, `/api/social/cards/${this.cid}/comments`, { comments });
+        if (!response) return;
+        if (this.comments === comments) this.comments = "";
+        if (response.status === 202) {
+          Swal.fire({
+            icon: "info",
+            title: "留言待審",
+            text: "已送交人工複核，通過前不會公開。",
+            confirmButtonText: "知道了",
+          });
+        } else if (!this.comment.some(item => item.id === response.data.data.id)) {
+          this.comment.unshift(response.data.data);
+        }
+      } catch (error) {
+        if (!promptForVerification(error)) showSubmissionError(this, error);
+      } finally {
+        this.status = "wait";
+      }
     },
   },
 };
 </script>
+
+<style scoped>
+.media-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

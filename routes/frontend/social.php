@@ -29,6 +29,8 @@ Route::group([
                 $trail->parent('frontend.index')
                     ->push(__('Init.Engineer Submit'), route('frontend.social.cards.index'));
             });
+        Route::get('media/{id}/{file}', [CardsController::class, 'media'])
+            ->whereNumber('id')->name('media');
         Route::get('show/{id}', [CardsController::class, 'show'])
             ->name('show')
             ->breadcrumbs(function (Trail $trail, Cards $id) {

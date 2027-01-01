@@ -3,14 +3,14 @@
 namespace App\Domains\Social\Jobs\Publish;
 
 use App\Domains\Social\Jobs\Push\TwitterPushCommentJob;
-use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\CardDelivery;
 use App\Domains\Social\Services\Content\ContentFluent;
 use App\Domains\Social\Services\PlatformCardService;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -22,38 +22,15 @@ use Illuminate\Support\Str;
 /**
  * Class TwitterPublishJob.
  *
- * @implements ShouldQueue
+ * @implements ShouldQueue, ShouldBeUnique
  */
-class TwitterPublishJob implements ShouldQueue
+class TwitterPublishJob implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable,
+    use ChecksPublication,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
-
-    /**
-     * @var Cards
-     */
-    protected $cards;
-
-    /**
-     * @var Platform
-     */
-    protected $platform;
-
-    /**
-     * Create a new job instance.
-     *
-     * @param Cards $cards
-     * @param Platform $platform
-     *
-     * @return void
-     */
-    public function __construct(Cards $cards, Platform $platform)
-    {
-        $this->cards = $cards;
-        $this->platform = $platform;
-    }
 
     /**
      * Execute the job.
@@ -65,7 +42,7 @@ class TwitterPublishJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->cards->canBePublished()) {
+        if (!$this->ready(start: true)) {
             return;
         }
 
@@ -83,7 +60,7 @@ class TwitterPublishJob implements ShouldQueue
              */
             activity('social cards - publish error')
                 ->performedOn($this->cards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -96,11 +73,6 @@ class TwitterPublishJob implements ShouldQueue
         $platformCardService = $container->make(PlatformCardService::class);
 
         /**
-         * 透過 Guzzle 的 HandlerStack 來建立堆疊
-         */
-        $stack = HandlerStack::create();
-
-        /**
          * 透過 Guzzle 的 OAuth1 來建立請求
          */
         $middleware = new Oauth1([
@@ -109,30 +81,14 @@ class TwitterPublishJob implements ShouldQueue
             'token'           => $this->platform->config['access_token'],
             'token_secret'    => $this->platform->config['access_token_secret'],
         ]);
-        $stack->push($middleware);
 
         /**
          * 開始執行通知
          */
         $client = Http::withMiddleware($middleware)
             ->withOptions([
-                'handler' => $stack,
                 'auth' => 'oauth',
             ]);
-
-        /**
-         * 判斷文章是否已經發表出去
-         */
-        if ($platformCard = $platformCardService->findPlatformCardById($this->platform->id, $this->cards->id)) {
-            /**
-             * 在這個 Twitter 已經將文章發表出去，並且記錄起來了
-             */
-            activity('social cards - twitter post published')
-                ->performedOn($this->cards)
-                ->log(json_encode($platformCard));
-
-            return;
-        }
 
         /**
          * 先判斷媒體是圖片(jpg、jpeg、png)還是動畫(gif)
@@ -145,10 +101,13 @@ class TwitterPublishJob implements ShouldQueue
          * 先將圖片透過 multipart/form-data 的方式上傳到 Twitter
          */
         $pictureArray = explode('/', $this->cards->getPicture(),);
+        if (!$this->ready()) {
+            return;
+        }
         $pictureResponse = $client->asMultipart()->post('https://upload.twitter.com/1.1/media/upload.json?media_category=' . $tweetType, [
             [
                 'name' => 'media',
-                'contents' => Storage::get(str_replace(appUrl() . '/storage', 'public', $this->cards->getPicture())),
+                'contents' => Storage::disk('local')->get($this->cards->pictureStoragePath()),
                 'filename' => array_pop($pictureArray),
             ],
         ]);
@@ -158,7 +117,7 @@ class TwitterPublishJob implements ShouldQueue
          */
         activity('social cards - twitter publish - picture')
             ->performedOn($this->cards)
-            ->log($pictureResponse->body());
+            ->log('HTTP ' . $pictureResponse->status());
 
         /**
          * 整理文章通知的內容
@@ -172,6 +131,9 @@ class TwitterPublishJob implements ShouldQueue
         /**
          * 將圖片拼到推文當中發表出去
          */
+        if (!$this->ready(claim: true)) {
+            return;
+        }
         $tweetResponse = $client->asForm()->post('https://api.twitter.com/1.1/statuses/update.json', [
             'status' => $status,
             'media_ids' => $pictureResponse['media_id_string'],
@@ -182,7 +144,7 @@ class TwitterPublishJob implements ShouldQueue
          */
         activity('social cards - twitter publish - tweet')
             ->performedOn($this->cards)
-            ->log($tweetResponse->body());
+            ->log('HTTP ' . $tweetResponse->status());
 
         /**
          * 建立 PlatformCards 紀錄
@@ -204,7 +166,12 @@ class TwitterPublishJob implements ShouldQueue
          */
         activity('social cards - twitter platform card')
             ->performedOn($platformCard)
-            ->log(json_encode($platformCard));
+            ->log('Recorded platform link');
+
+        if ($this->platform->action !== Platform::ACTION_PUBLISH
+            || !app(CardDelivery::class)->eligible($this->cards->id, Platform::ACTION_PUBLISH)) {
+            return;
+        }
 
         /**
          * 建立 Discord 宣傳內容

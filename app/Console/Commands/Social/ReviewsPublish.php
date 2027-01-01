@@ -2,18 +2,11 @@
 
 namespace App\Console\Commands\Social;
 
-use App\Domains\Social\Jobs\Publish\BskyPublishJob;
-use App\Domains\Social\Jobs\Publish\DiscordPublishJob;
-use App\Domains\Social\Jobs\Publish\FacebookPublishJob;
-use App\Domains\Social\Jobs\Publish\PlurkPublishJob;
-use App\Domains\Social\Jobs\Publish\TelegramPublishJob;
-use App\Domains\Social\Jobs\Publish\TumblrPublishJob;
-use App\Domains\Social\Jobs\Publish\TwitterPublishJob;
 use App\Domains\Social\Models\Cards;
-use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\CardsService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Class ReviewsPublish.
@@ -152,124 +145,28 @@ class ReviewsPublish extends Command
             ->blockade(false)
             ->get();
 
-        /**
-         * 先把需要發表的社群平台抓出來
-         */
-        $platforms = Platform::where('action', Platform::ACTION_PUBLISH)
-            ->active()
-            ->get();
+        foreach ($cards as $candidate) {
+            $approved = DB::transaction(function () use ($candidate) {
+                $card = $this->service->lockForReview($candidate);
+                if (!$card || $card->isActive() || !$card->canBePublished()) {
+                    return false;
+                }
 
-        /**
-         * 逐一檢核文章是否有達標
-         */
-        foreach ($cards as $card) {
-            /**
-             * 規則表
-             * 投票人數 同意配重
-             * 10      >= 100%
-             * 20      >= 95%
-             * 30      >= 90%
-             * 40      >= 85%
-             * 50      >= 80%
-             */
-            $yes = $card->reviews()->where('point', '>=', 1)->count();
-            $no  = $card->reviews()->where('point', '<=', -1)->count();
-            $count = $yes + $no;
-            $result = false;
-            if ($count >= 10 && ($yes / $count) >= 1.00) {
-                $result = true;
-            } else if ($count >= 20 && ($yes / $count) >= 0.95) {
-                $result = true;
-            } else if ($count >= 30 && ($yes / $count) >= 0.90) {
-                $result = true;
-            } else if ($count >= 40 && ($yes / $count) >= 0.85) {
-                $result = true;
-            } else if ($count >= 50 && ($yes / $count) >= 0.80) {
-                $result = true;
-            }
+                // Keep the original count and approval thresholds. Count votes only after
+                // taking the same lock as the voting and moderation endpoints.
+                $yes = $card->reviews()->where('point', '>=', 1)->count();
+                $count = $yes + $card->reviews()->where('point', '<=', -1)->count();
+                foreach ([10 => 100, 20 => 95, 30 => 90, 40 => 85, 50 => 80] as $minimum => $percent) {
+                    if ($count >= $minimum && $yes * 100 >= $count * $percent) {
+                        $this->service->approve($card);
 
-            /**
-             * 根據規則結果
-             */
-            if ($result && $card->canBePublished()) {
-                /**
-                 * 將文章切換為已認證狀態
-                 */
-                $model = $this->service->mark($card, true);
-
-                /**
-                 * 通知投稿者文章通過審核
-                 */
-                $model->sendPublishNotification();
-
-                /**
-                 * 根據社群平台逐一發佈
-                 */
-                foreach ($platforms as $platform) {
-                    switch ($platform->type) {
-                        /**
-                         * 丟給負責發表文章到 Facebook 的 Job
-                         */
-                        case Platform::TYPE_FACEBOOK:
-                            dispatch(new FacebookPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Twitter 的 Job
-                             */
-                        case Platform::TYPE_TWITTER:
-                            dispatch(new TwitterPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Plurk 的 Job
-                             */
-                        case Platform::TYPE_PLURK:
-                            dispatch(new PlurkPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Discord 的 Job
-                             */
-                        case Platform::TYPE_DISCORD:
-                            dispatch(new DiscordPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Tumblr 的 Job
-                             */
-                        case Platform::TYPE_TUMBLR:
-                            dispatch(new TumblrPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Telegram 的 Job
-                             */
-                        case Platform::TYPE_TELEGRAM:
-                            dispatch(new TelegramPublishJob($model, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 丟給負責發表文章到 Bsky 的 Job
-                             */
-                        case Platform::TYPE_BSKY:
-                            dispatch(new BskyPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                            /**
-                             * 其它並不在支援名單當中的社群
-                             */
-                        default:
-                            /**
-                             * 直接把資料寫入 Activity log 以便日後查核
-                             */
-                            activity('social cards - undefined publish')
-                                ->performedOn($card)
-                                ->log(json_encode($model));
-                            break;
+                        return true;
                     }
                 }
 
+                return false;
+            }, 3);
+            if ($approved) {
                 return Command::SUCCESS;
             }
         }

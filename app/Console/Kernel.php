@@ -3,6 +3,7 @@
 namespace App\Console;
 
 use App\Domains\Crons\Models\Crons;
+use App\Domains\Social\Services\Posting\PostingGuard;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -33,6 +34,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
+        $schedule->call([PostingGuard::class, 'prune'])->name('social:prune-posting-events')->everyFiveMinutes();
+
         /**
          * 每隔 1 分鐘
          * 根據 cache index 去循序更新各社群平台的留言

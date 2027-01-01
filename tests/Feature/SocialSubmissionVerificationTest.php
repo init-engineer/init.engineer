@@ -102,7 +102,8 @@ class SocialSubmissionVerificationTest extends TestCase
             $this->assertSame($entry, $card->config['type']);
             Queue::assertPushed(FacebookPublishJob::class, 1);
             if ($entry === 'picture') {
-                $this->assertCount(1, Storage::allFiles('public/cards/custom'));
+                $this->assertCount(1, Storage::allFiles('private/cards/custom'));
+                $this->assertSame([], Storage::allFiles('public'));
             }
         } else {
             $comment = Comments::findOrFail($response->json('data.id'));

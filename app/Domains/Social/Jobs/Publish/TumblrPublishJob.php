@@ -2,14 +2,13 @@
 
 namespace App\Domains\Social\Jobs\Publish;
 
-use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\Content\ContentFluent;
 use App\Domains\Social\Services\PlatformCardService;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -19,38 +18,15 @@ use Illuminate\Support\Facades\Http;
 /**
  * Class TumblrPublishJob.
  *
- * @implements ShouldQueue
+ * @implements ShouldQueue, ShouldBeUnique
  */
-class TumblrPublishJob implements ShouldQueue
+class TumblrPublishJob implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable,
+    use ChecksPublication,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
-
-    /**
-     * @var Cards
-     */
-    protected $cards;
-
-    /**
-     * @var Platform
-     */
-    protected $platform;
-
-    /**
-     * Create a new job instance.
-     *
-     * @param Cards $cards
-     * @param Platform $platform
-     *
-     * @return void
-     */
-    public function __construct(Cards $cards, Platform $platform)
-    {
-        $this->cards = $cards;
-        $this->platform = $platform;
-    }
 
     /**
      * Execute the job.
@@ -59,7 +35,7 @@ class TumblrPublishJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->cards->canBePublished()) {
+        if (!$this->ready(start: true)) {
             return;
         }
 
@@ -78,7 +54,7 @@ class TumblrPublishJob implements ShouldQueue
              */
             activity('social cards - publish error')
                 ->performedOn($this->cards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -91,11 +67,6 @@ class TumblrPublishJob implements ShouldQueue
         $platformCardService = $container->make(PlatformCardService::class);
 
         /**
-         * 透過 Guzzle 的 HandlerStack 來建立堆疊
-         */
-        $stack = HandlerStack::create();
-
-        /**
          * 透過 Guzzle 的 OAuth1 來建立請求
          */
         $middleware = new Oauth1([
@@ -104,7 +75,6 @@ class TumblrPublishJob implements ShouldQueue
             'token'           => $this->platform->config['access_token'],
             'token_secret'    => $this->platform->config['access_token_secret'],
         ]);
-        $stack->push($middleware);
 
         /**
          * 整理文章通知的內容
@@ -128,26 +98,14 @@ class TumblrPublishJob implements ShouldQueue
         $url = "/v2/blog/$name.tumblr.com/post";
 
         /**
-         * 判斷文章是否已經發表出去
-         */
-        if ($platformCard = $platformCardService->findPlatformCardById($this->platform->id, $this->cards->id)) {
-            /**
-             * 在這個 Tumblr 已經將文章發表出去，並且記錄起來了
-             */
-            activity('social cards - tumblr post published')
-                ->performedOn($this->cards)
-                ->log(json_encode($platformCard));
-
-            return;
-        }
-
-        /**
          * 開始執行通知
          */
+        if (!$this->ready(claim: true)) {
+            return;
+        }
         $response = Http::withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://api.tumblr.com',
-                'handler' => $stack,
                 'auth' => 'oauth',
             ])->post($url, [
                 'source' => $this->cards->getPicture(),
@@ -160,7 +118,7 @@ class TumblrPublishJob implements ShouldQueue
          */
         activity('social cards - tumblr publish')
             ->performedOn($this->cards)
-            ->log($response->body());
+            ->log('HTTP ' . $response->status());
 
         /**
          * 建立 PlatformCards 紀錄
@@ -182,7 +140,7 @@ class TumblrPublishJob implements ShouldQueue
          */
         activity('social cards - telegram platform card')
             ->performedOn($platformCard)
-            ->log(json_encode($platformCard));
+            ->log('Recorded platform link');
 
         return;
     }

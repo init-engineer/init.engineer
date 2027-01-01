@@ -4,6 +4,8 @@ namespace App\Domains\Social\Services;
 
 use App\Domains\Auth\Models\User;
 use App\Domains\Social\Models\Cards;
+use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\Moderation\ModerationGate;
 use App\Exceptions\GeneralException;
 use App\Services\BaseService;
 use Carbon\Carbon;
@@ -186,24 +188,56 @@ class CardsService extends BaseService
      */
     public function mark(Cards $cards, $status): Cards
     {
-        if ($status) {
-            $this->ensurePublishable($cards);
+        return DB::transaction(function () use ($cards, $status) {
+            $current = $this->lockForReview($cards);
+            abort_unless($current, 404);
+            if ($status) {
+                $this->ensurePublishable($current);
+            }
+            $current->active = $status;
+            if (!$current->save()) {
+                throw new GeneralException(__('There was a problem updating this cards. Please try again.'));
+            }
+
+            return $current;
+        }, 3);
+    }
+
+    /** Serialize approval, voting and moderation on the same card. */
+    public function lockForReview(Cards $card): ?Cards
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::table('social_cards')->where('id', $card->id)->update(['id' => DB::raw('id')]);
+        }
+        User::withoutEagerLoads()->lockForUpdate()->find($card->model_id, ['id']);
+
+        return Cards::where('model_type', $card->model_type)->where('model_id', $card->model_id)
+            ->lockForUpdate()->find($card->id);
+    }
+
+    /** Called under the review lock. Only the transition to active sends anything. */
+    public function approve(Cards $card, bool $dispatch = true): void
+    {
+        $this->ensurePublishable($card);
+        if ($card->isActive()) {
+            return;
         }
 
-        $cards->active = $status;
-
-        if ($cards->save()) {
-            // event(new CardsStatusChanged($cards, $status));
-
-            return $cards;
+        $card->active = true;
+        if (!$card->save()) {
+            throw new GeneralException(__('There was a problem updating this cards. Please try again.'));
         }
-
-        throw new GeneralException(__('There was a problem updating this cards. Please try again.'));
+        DB::afterCommit(function () use ($card, $dispatch) {
+            $card->sendPublishNotification();
+            if ($dispatch) {
+                app(CardDelivery::class)->schedule($card->id, Platform::ACTION_PUBLISH);
+            }
+        });
     }
 
     public function ensurePublishable(Cards $cards): void
     {
-        abort_unless($cards->isPublish(), 404);
+        abort_unless($cards->isPublish() && app(ModerationGate::class)->allows($cards), 404);
         abort_unless($cards->canBePublished(), 403,
             __('The author needs an active account and a verified email address before publication.'));
     }
@@ -233,13 +267,16 @@ class CardsService extends BaseService
      */
     public function restore(Cards $cards): Cards
     {
-        if ($cards->restore()) {
-            // event(new CardsRestored($cards));
+        return DB::transaction(function () use ($cards) {
+            $current = Cards::onlyTrashed()->lockForUpdate()->findOrFail($cards->id);
+            abort_unless($current->model_type === User::class, 403);
+            app(Posting\Contribution::class)->contributor($current->model_id);
+            if (!$current->restore()) {
+                throw new GeneralException(__('There was a problem restoring this cards. Please try again.'));
+            }
 
-            return $cards;
-        }
-
-        throw new GeneralException(__('There was a problem restoring this cards. Please try again.'));
+            return $current;
+        });
     }
 
     /**

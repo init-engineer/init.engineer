@@ -4,6 +4,7 @@ namespace App\Domains\Social\Jobs\Comments;
 
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
+use App\Domains\Social\Services\CardDelivery;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -54,6 +55,10 @@ class FacebookCommentsJob implements ShouldQueue
      */
     public function handle()
     {
+        if (!app(CardDelivery::class)->mayFetch($this->platform, $this->platformCards, Platform::TYPE_FACEBOOK)) {
+            return;
+        }
+
         /**
          * 判斷 Page ID、Access Token 是否為空
          */
@@ -66,7 +71,7 @@ class FacebookCommentsJob implements ShouldQueue
              */
             activity('social cards - comments error')
                 ->performedOn($this->platformCards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }

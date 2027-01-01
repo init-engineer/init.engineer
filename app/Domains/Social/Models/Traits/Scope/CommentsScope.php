@@ -2,11 +2,20 @@
 
 namespace App\Domains\Social\Models\Traits\Scope;
 
+use App\Domains\Social\Services\Moderation\ModerationGate;
+use Illuminate\Database\Eloquent\Builder;
+
 /**
  * Trait CommentsScope.
  */
 trait CommentsScope
 {
+    // Keep imported platform IDs discoverable during synchronization.
+    public function scopeVisible(Builder $query): Builder
+    {
+        return ModerationGate::unrestricted($query)->active()->publish();
+    }
+
     /**
      * @param $query
      * @param $term

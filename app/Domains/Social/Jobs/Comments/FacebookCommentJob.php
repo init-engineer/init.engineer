@@ -4,6 +4,7 @@ namespace App\Domains\Social\Jobs\Comments;
 
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
+use App\Domains\Social\Services\CardDelivery;
 use App\Domains\Social\Services\CommentsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
@@ -93,6 +94,14 @@ class FacebookCommentJob implements ShouldQueue
      */
     public function handle()
     {
+        if (!app(CardDelivery::class)->mayFetch($this->platform, $this->platformCards, Platform::TYPE_FACEBOOK)) {
+            return;
+        }
+        if ((string) ($this->platform->config['user_id'] ?? '') !== $this->userId
+            || $this->platformCards->platform_string_id !== $this->postId) {
+            return;
+        }
+
         /**
          * 建構 CommentsService 物件
          */
@@ -143,7 +152,8 @@ class FacebookCommentJob implements ShouldQueue
                 /**
                  * 判斷 Comment 是否已經存在
                  */
-                if ($commentModel = $commentService->findCommentById($comment['id'])) {
+                if ($commentModel = $this->platformCards->card?->comments()
+                    ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $comment['id'])->first()) {
                     /**
                      * Comment 已經存在，檢查 message 是否有更新過，如果有更新過，就同步更新資料庫內的資料。
                      */
@@ -173,7 +183,8 @@ class FacebookCommentJob implements ShouldQueue
                         /**
                          * 判斷 Reply 是否已經存在
                          */
-                        if ($replyModel = $commentService->findCommentById($reply['id'])) {
+                        if ($replyModel = $this->platformCards->card?->comments()
+                            ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $reply['id'])->first()) {
                             /**
                              * Reply 已經存在，檢查 message 是否有更新過，如果有更新過，就同步更新資料庫內的資料。
                              */

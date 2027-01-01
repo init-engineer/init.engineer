@@ -7,6 +7,8 @@ use App\Domains\Social\Http\Controllers\Api\Cards\PublishController;
 use App\Domains\Social\Http\Controllers\Api\Cards\ReviewController;
 use App\Domains\Social\Http\Middleware\EnsureCardIsNotBlocked;
 use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
+use App\Domains\Social\Http\Middleware\EnsureCanSpeak;
+use App\Domains\Social\Http\Controllers\Api\Cards\ReportController;
 
 /**
  * All route names are prefixed with 'api.social'.
@@ -37,6 +39,7 @@ Route::group([
             'middleware' => [
                 'auth',
                 EnsureVerifiedContributor::class,
+                EnsureCanSpeak::class,
             ],
         ], function () {
             /**
@@ -79,7 +82,11 @@ Route::group([
                  * 進行留言
                  */
                 Route::post('/comments', [CommentsController::class, 'store'])->name('store')
-                    ->middleware(EnsureVerifiedContributor::class);
+                    ->middleware([EnsureVerifiedContributor::class, EnsureCanSpeak::class]);
+
+                Route::post('/report', [ReportController::class, 'store'])->name('report');
+                Route::post('/comments/{comment}/report', [ReportController::class, 'store'])
+                    ->whereNumber('comment')->name('comments.report');
 
                 /**
                  * 獲得投票結果

@@ -2,12 +2,12 @@
 
 namespace App\Domains\Social\Jobs\Publish;
 
-use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\Content\ContentFluent;
 use App\Domains\Social\Services\PlatformCardService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -18,36 +18,13 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Class BskyPublishJob.
  */
-class BskyPublishJob implements ShouldQueue
+class BskyPublishJob implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable,
+    use ChecksPublication,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
-
-    /**
-     * @var Cards
-     */
-    protected $cards;
-
-    /**
-     * @var Platform
-     */
-    protected $platform;
-
-    /**
-     * Create a new job instance.
-     *
-     * @param Cards $cards
-     * @param Platform $platform
-     *
-     * @return void
-     */
-    public function __construct(Cards $cards, Platform $platform)
-    {
-        $this->cards = $cards;
-        $this->platform = $platform;
-    }
 
     /**
      * Execute the job.
@@ -59,7 +36,7 @@ class BskyPublishJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->cards->canBePublished()) {
+        if (!$this->ready(start: true)) {
             return;
         }
 
@@ -73,7 +50,7 @@ class BskyPublishJob implements ShouldQueue
              */
             activity('social cards - publish error')
                 ->performedOn($this->cards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -84,20 +61,6 @@ class BskyPublishJob implements ShouldQueue
         $container = Container::getInstance();
         $contentFluent = $container->make(ContentFluent::class);
         $platformCardService = $container->make(PlatformCardService::class);
-
-        /**
-         * 判斷文章是否已經發表出去
-         */
-        if ($platformCard = $platformCardService->findPlatformCardById($this->platform->id, $this->cards->id)) {
-            /**
-             * 在這個 Facebook 已經將文章發表出去，並且記錄起來了
-             */
-            activity('social cards - facebook post published')
-                ->performedOn($this->cards)
-                ->log(json_encode($platformCard));
-
-            return;
-        }
 
         /**
          * 整理文章通知的內容
@@ -113,15 +76,21 @@ class BskyPublishJob implements ShouldQueue
             'password' =>  $this->platform->config['password'],
         ]);
 
-        $path = str_replace(appUrl() . '/storage', 'public', $this->cards->getPicture());
-        $type = Storage::mimeType($path);
-        $file = Storage::get($path);
+        $path = $this->cards->pictureStoragePath();
+        $type = Storage::disk('local')->mimeType($path);
+        $file = Storage::disk('local')->get($path);
+        if (!$this->ready()) {
+            return;
+        }
         $blobResponse = Http::withHeaders([
             'Authorization' => sprintf('Bearer %s', $accessResponse->json()['accessJwt']),
             'Accept' => $type,
             'Content-Type' => $type,
         ])->withBody($file, $type)->post('https://bsky.social/xrpc/com.atproto.repo.uploadBlob');
 
+        if (!$this->ready(claim: true)) {
+            return;
+        }
         $recordResponse = Http::withHeaders([
             'Accept' => 'application/json',
             'Authorization' => sprintf('Bearer %s', $accessResponse->json()['accessJwt']),
@@ -152,7 +121,7 @@ class BskyPublishJob implements ShouldQueue
          */
         activity('social cards - bsky publish')
             ->performedOn($this->cards)
-            ->log($recordResponse->body());
+            ->log('HTTP ' . $recordResponse->status());
 
         /**
          * 建立 PlatformCards 紀錄
@@ -175,7 +144,7 @@ class BskyPublishJob implements ShouldQueue
          */
         activity('social cards - bsky platform card')
             ->performedOn($platformCard)
-            ->log(json_encode($platformCard));
+            ->log('Recorded platform link');
 
         return;
     }

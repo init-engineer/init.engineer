@@ -70,7 +70,7 @@
                         </div>
                     </div>
                 </div><!--form-group-->
-                @include('frontend.auth.includes.captcha', ['action' => 'registration'])
+                @include('frontend.auth.includes.risk-challenge', ['action' => 'registration'])
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Register') }}</button>
             </x-forms.post>
         </div><!--sign-up-container-->
@@ -169,7 +169,7 @@
                         </div>
                     </div>
                 </div><!--form-group-->
-                @include('frontend.auth.includes.captcha', ['action' => 'registration'])
+                @include('frontend.auth.includes.risk-challenge', ['action' => 'registration'])
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Register') }}</button>
             </x-forms.post>
         </div><!--sign-in-container-->

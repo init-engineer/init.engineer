@@ -112,6 +112,7 @@ class SocialPublicationVerificationTest extends TestCase
     public function test_workers_recheck_an_address_changed_after_queueing_before_any_delivery(): void
     {
         $this->author->markEmailAsVerified();
+        $this->card->update(['active' => true]);
         $this->card->load('model');
         $platform = $this->platform(Platform::ACTION_PUBLISH);
         $link = $this->card->platformCards()->create([

@@ -4,7 +4,6 @@ namespace App\Domains\Social\Jobs\Push;
 
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,7 +17,8 @@ use Illuminate\Support\Facades\Http;
  */
 class TwitterPushCommentJob implements ShouldQueue
 {
-    use Dispatchable,
+    use ChecksPromotion,
+        Dispatchable,
         InteractsWithQueue,
         Queueable,
         SerializesModels;
@@ -49,8 +49,7 @@ class TwitterPushCommentJob implements ShouldQueue
      */
     public function __construct(Platform $platform, PlatformCards $platformCard, string $status)
     {
-        $this->platform = $platform;
-        $this->platformCard = $platformCard;
+        $this->rememberDestination($platform, $platformCard);
         $this->status = $status;
     }
 
@@ -64,7 +63,7 @@ class TwitterPushCommentJob implements ShouldQueue
      */
     public function handle()
     {
-        if (! $this->platformCard->card()->first()?->canBePublished()) {
+        if (!$this->claimComment(Platform::TYPE_TWITTER, $this->status)) {
             return;
         }
 
@@ -82,15 +81,10 @@ class TwitterPushCommentJob implements ShouldQueue
              */
             activity('social cards - twitter push content error')
                 ->performedOn($this->platformCard)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
-
-        /**
-         * 透過 Guzzle 的 HandlerStack 來建立堆疊
-         */
-        $stack = HandlerStack::create();
 
         /**
          * 透過 Guzzle 的 OAuth1 來建立請求
@@ -101,14 +95,12 @@ class TwitterPushCommentJob implements ShouldQueue
             'token'           => $this->platform->config['access_token'],
             'token_secret'    => $this->platform->config['access_token_secret'],
         ]);
-        $stack->push($middleware);
 
         /**
          * 開始執行通知
          */
         $client = Http::withMiddleware($middleware)
             ->withOptions([
-                'handler' => $stack,
                 'auth' => 'oauth',
             ]);
 
@@ -125,7 +117,7 @@ class TwitterPushCommentJob implements ShouldQueue
          */
         activity('social cards - twitter push status')
             ->performedOn($this->platformCard)
-            ->log($response->body());
+            ->log('HTTP ' . $response->status());
 
         return;
     }
