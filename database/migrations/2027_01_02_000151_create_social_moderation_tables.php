@@ -40,7 +40,8 @@ return new class extends Migration
             $table->boolean('was_active');
             $table->char('speaker', 64)->nullable();
             $table->timestamp('suspended_until')->nullable();
-            $table->timestamp('created_at');
+            // MariaDB 10.6 otherwise assigns the second TIMESTAMP a zero default in legacy mode.
+            $table->timestamp('created_at')->useCurrent();
             $table->string('appeal', 16)->nullable();
             $table->timestamp('appealed_at')->nullable();
             $table->unsignedBigInteger('upheld_by')->nullable();

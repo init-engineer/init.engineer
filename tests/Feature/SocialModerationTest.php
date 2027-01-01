@@ -327,6 +327,21 @@ class SocialModerationTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_undo_preserves_the_decision_time_and_unicode_card_data(): void
+    {
+        $text = '繁體中文 🚀';
+        $this->card->update(['content' => $text, 'config' => ['caption' => $text]]);
+        $this->travelTo(now()->subHour()->startOfSecond());
+        $created = now()->toDateTimeString();
+        $action = $this->decide($this->report($this->card), 'hide', $this->card);
+        $this->travelBack();
+        $this->undo($action)->assertSessionHas('flash_success');
+
+        $this->assertDatabaseHas('social_moderation_actions', ['id' => $action, 'created_at' => $created]);
+        $this->assertSame($text, $this->card->refresh()->content);
+        $this->assertSame($text, $this->card->config['caption']);
+    }
+
     public function test_migration_can_roll_back_without_touching_legacy_records(): void
     {
         $comment = $this->comment();
