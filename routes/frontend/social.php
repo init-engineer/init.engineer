@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Social\Http\Controllers\Frontend\Cards\CardsController;
+use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
 use App\Domains\Social\Models\Cards;
 use Tabuna\Breadcrumbs\Trail;
 
@@ -28,6 +29,8 @@ Route::group([
                 $trail->parent('frontend.index')
                     ->push(__('Init.Engineer Submit'), route('frontend.social.cards.index'));
             });
+        Route::get('media/{id}/{file}', [CardsController::class, 'media'])
+            ->whereNumber('id')->name('media');
         Route::get('show/{id}', [CardsController::class, 'show'])
             ->name('show')
             ->breadcrumbs(function (Trail $trail, Cards $id) {
@@ -52,6 +55,7 @@ Route::group([
             Route::group([
                 'prefix' => 'publish',
                 'as' => 'publish.',
+                'middleware' => EnsureVerifiedContributor::class,
             ], function () {
                 Route::get('article', [CardsController::class, 'article'])
                     ->name('article')

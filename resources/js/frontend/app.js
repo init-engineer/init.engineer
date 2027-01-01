@@ -2,9 +2,13 @@ require('../bootstrap');
 require('../plugins');
 
 import { createApp, defineAsyncComponent } from 'vue';
+import { bindRiskForms } from './riskChallenge.js';
+
+bindRiskForms();
 
 // Only mount precompiled components. Blade output is never a Vue template.
 const components = {
+    'report-button': defineAsyncComponent(() => import(/* webpackChunkName: 'report-button' */ './components/social/ReportButton.vue')),
     'theme-switch': require('./components/home/ThemeSwitch.vue').default,
     'create-companie': defineAsyncComponent(() => import(/* webpackChunkName: 'create-companie' */ './components/companie/CreateCompanie.vue')),
     'kohlrabi-computer': defineAsyncComponent(() => import(/* webpackChunkName: 'kohlrabi-computer' */ './components/tools/kohlrabi/KohlrabiComputer.vue')),
@@ -29,6 +33,7 @@ function visitComponents(root, callback) {
 function mountComponent(el) {
     if (apps.has(el)) return;
     const props = {};
+    if (el.hasAttribute('can-report')) props.canReport = true;
     for (const key of ['src', 'name', 'picture', 'image-class', 'image-style']) {
         if (el.hasAttribute(key)) props[key] = el.getAttribute(key);
     }

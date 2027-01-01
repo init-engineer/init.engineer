@@ -76,6 +76,11 @@ trait UserMethod
         return $this->hasVerifiedEmail();
     }
 
+    public function canSubmitContent(): bool
+    {
+        return $this->isActive() && $this->hasVerifiedEmail();
+    }
+
     /**
      * @return bool
      */

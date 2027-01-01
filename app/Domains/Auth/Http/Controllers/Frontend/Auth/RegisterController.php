@@ -2,7 +2,9 @@
 
 namespace App\Domains\Auth\Http\Controllers\Frontend\Auth;
 
+use App\Domains\Auth\Services\RegistrationGuard;
 use App\Domains\Auth\Services\UserService;
+use App\Domains\Social\Services\Posting\PostingGuard;
 use App\Http\Controllers\Controller;
 use App\Rules\Captcha;
 use Illuminate\Foundation\Auth\RegistersUsers;
@@ -145,11 +147,20 @@ class RegisterController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
      */
-    public function register(Request $request)
+    public function register(Request $request, RegistrationGuard $guard, PostingGuard $posting)
     {
-        $validated = $this->validator($request->all())->safe()->only(['name', 'email', 'password']);
+        abort_unless(config('boilerplate.access.user.registration'), 404);
+        $user = $guard->run(
+            $request,
+            $posting->operationId($request),
+            fn () => $this->validator($request->post())->safe()->only(['name', 'email', 'password']),
+            fn ($data) => $this->create($data),
+        );
+        if ($user instanceof JsonResponse) {
+            return $user;
+        }
 
-        event(new Registered($user = $this->create($validated)));
+        event(new Registered($user));
 
         if ($response = $this->registered($request, $user)) {
             return $response;

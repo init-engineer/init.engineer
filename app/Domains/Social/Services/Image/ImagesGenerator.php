@@ -5,6 +5,7 @@ namespace App\Domains\Social\Services\Image;
 use App\Domains\Social\Models\Ads;
 use App\Domains\Social\Services\AdsService;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Class ImagesGenerator.
@@ -321,49 +322,22 @@ class ImagesGenerator extends ImagesContract
         /**
          * 執行輸出圖片的一個動作。
          */
+        $path = 'private/cards/images/'.Str::random(64).'.jpeg';
         ob_start();
-        $picturePath  = isset($data['picturePath']) ? $data['picturePath'] : 'cards/images';
-        $pictureName  = isset($data['pictureName']) ? $data['pictureName'] : Str::random(128);
-        $pictureType  = isset($data['pictureType']) ? $data['pictureType'] : 'jpeg';
-        $storagePath = storage_path(sprintf('app/public/%s/%s.%s', $picturePath, $pictureName, $pictureType));
-        switch ($pictureType) {
-            /**
-             * 輸出成 GIF 檔案
-             */
-            case 'gif':
-                imageGIF($this->canvasView, $storagePath);
-                break;
-
-            /**
-             * 輸出成 PNG 檔案
-             */
-            case 'png':
-                imagePNG($this->canvasView, $storagePath);
-                break;
-
-            /**
-             * 輸出成 JPEG 檔案
-             */
-            case 'jpeg':
-                imageJPEG($this->canvasView, $storagePath);
-                break;
-
-            /**
-             * 預設輸出成 JPEG 檔案
-             */
-            default:
-                imageJPEG($this->canvasView, $storagePath);
-                break;
+        try {
+            if (!imagejpeg($this->canvasView) || !Storage::disk('local')->put($path, ob_get_contents())) {
+                throw new \RuntimeException('Unable to store card image.');
+            }
+        } finally {
+            ob_end_clean();
         }
-        $imageOutput = base64_encode(ob_get_clean());
-        imagedestroy($this->canvasView);
 
         /**
          * 整理結果資訊
          */
         return [
             'result' => true,
-            'picture' => "storage/cards/images/$pictureName.jpeg",
+            'picture' => $path,
             'ads' => $this->ads,
         ];
     }

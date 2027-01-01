@@ -4,6 +4,7 @@ namespace App\Domains\Social\Jobs\Comments;
 
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
+use App\Domains\Social\Services\CardDelivery;
 use App\Domains\Social\Services\CommentsService;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Subscriber\Oauth\Oauth1;
@@ -56,6 +57,10 @@ class PlurkCommentsJob implements ShouldQueue
      */
     public function handle()
     {
+        if (!app(CardDelivery::class)->mayFetch($this->platform, $this->platformCards, Platform::TYPE_PLURK)) {
+            return;
+        }
+
         /**
          * 判斷 Blog Name、Consumer Key、Consumer Secret、Token、Token Secret 是否為空
          */
@@ -68,7 +73,7 @@ class PlurkCommentsJob implements ShouldQueue
              */
             activity('social cards - comments error')
                 ->performedOn($this->platformCards)
-                ->log(json_encode($this->platform));
+                ->log('Missing platform configuration');
 
             return;
         }
@@ -135,7 +140,8 @@ class PlurkCommentsJob implements ShouldQueue
             $profile = $client->get('/APP/Profile/getPublicProfile', [
                 'user_id' => $response['user_id'],
             ]);
-            if ($commentModel = $commentService->findCommentById($platform_string_id)) {
+            if ($commentModel = $this->platformCards->card?->comments()
+                ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $platform_string_id)->first()) {
                 /**
                  * 判斷內容是否需要更新。
                  */

@@ -23,12 +23,14 @@
                                 <input type="email" id="email" name="email" class="form-control input-black mb-3"
                                     value="{{ is_string(old('email')) ? old('email') : $logged_in_user->email }}"
                                     maxlength="191" autocomplete="email" required />
+                                @include('frontend.auth.includes.risk-challenge', ['action' => 'resend'])
                                 <button class="btn btn-dos" type="submit">@lang('Verify E-mail Address')</button>
                             </x-forms.post>
                         @else
                             @lang('If you did not receive the email')
 
                             <x-forms.post :action="route('frontend.auth.verification.resend')" class="d-inline">
+                                @include('frontend.auth.includes.risk-challenge', ['action' => 'resend'])
                                 <button class="btn btn-link p-0 m-0 align-baseline" type="submit">@lang('click here to request another').</button>
                             </x-forms.post>
                         @endif

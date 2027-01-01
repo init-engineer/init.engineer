@@ -1,0 +1,1 @@
+@foreach (preg_split('~(https?://[^\s<>"\'\\\\，。！？、（）]+)~iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $part)@if ($loop->index % 2 && filter_var($part, FILTER_VALIDATE_URL) && !parse_url($part, PHP_URL_USER))<a href="{{ $part }}" rel="noopener noreferrer ugc nofollow" target="_blank">{{ $part }}</a>@else{{ $part }}@endif@endforeach

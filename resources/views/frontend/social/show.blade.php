@@ -1,5 +1,6 @@
 @extends('frontend.layouts.app')
 
+@if ($cards->isPublish())
 @section('title', __('Init.Engineer Show - #:nid(:id) :content', ['id' => $cards->id, 'nid' => base_convert($cards->id,
     10, 36), 'content' => Str::limit($cards->content, 64, '...')]))
 @section('meta_title', __('#:app:nid | :content', ['app' => appName(), 'nid' => base_convert($cards->id, 10, 36),
@@ -7,6 +8,9 @@
 @section('meta_description', Str::limit($cards->content, 128, '...'))
 @section('meta_image', $cards->getPicture())
 @section('meta_type', 'article')
+@else
+@section('title', '文章已封鎖')
+@endif
 
 @section('content')
     <div class="container py-4">
@@ -40,6 +44,7 @@
                 </div>
             @endif
 
+            @if ($cards->isPublish())
             <div class="col-md-8">
                 @if ($cards->isActive() && $cards->isPublish())
                     {{-- 社群連結 --}}
@@ -73,7 +78,12 @@
 
                     {{-- 文章內容 --}}
                     <div class="card-body">
-                        <pre class="card-text">{{ $cards->content }}<br />更多精彩文章，盡在純靠北工程師。</pre>
+                        <pre class="card-text text-break">@include('frontend.social.cards.includes.text', ['text' => $cards->content])<br />更多精彩文章，盡在純靠北工程師。</pre>
+                        @auth
+                            @if ($cards->isPublish())
+                                <report-button cid="{{ $cards->id }}"></report-button>
+                            @endif
+                        @endauth
                         <hr class="border" />
                         <h3 class="text-center">純靠北工程師 版權宣告</h3>
 
@@ -166,15 +176,25 @@
                                         ])" :text="__('Login')" class="btn btn-info btn-lg" />
                                     </div>
                                 </div>
+                            @elseif (! $logged_in_user->isActive())
+                                <p>@lang('Your account has been deactivated.')</p>
+                            @elseif (! $logged_in_user->canSubmitContent())
+                                <p class="my-2">
+                                    @lang('Verify your email address before submitting a post or comment.')
+                                    <a class="btn btn-info btn-sm my-1" href="{{ route('frontend.auth.verification.notice') }}">
+                                        @lang('Verify email or resend the verification link')
+                                    </a>
+                                </p>
                             @else
                                 <comments-reply name="{{ $logged_in_user->name }}" picture="{{ $logged_in_user->avatar }}"
                                     cid="{{ $cards->id }}"></comments-reply>
                             @endguest
-                            <comments-list cid="{{ $cards->id }}"></comments-list>
+                            <comments-list cid="{{ $cards->id }}" @auth can-report @endauth></comments-list>
                         </div>
                     @endif
                 </div>
             </div>
+            @endif
         </div>
     </div>
 @endsection

@@ -2,16 +2,10 @@
 
 namespace App\Console\Commands\Social;
 
-use App\Domains\Social\Jobs\Publish\BskyPublishJob;
-use App\Domains\Social\Jobs\Publish\DiscordPublishJob;
-use App\Domains\Social\Jobs\Publish\FacebookPublishJob;
-use App\Domains\Social\Jobs\Publish\PlurkPublishJob;
-use App\Domains\Social\Jobs\Publish\TelegramPublishJob;
-use App\Domains\Social\Jobs\Publish\TumblrPublishJob;
-use App\Domains\Social\Jobs\Publish\TwitterPublishJob;
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Models\PlatformCards;
+use App\Domains\Social\Services\CardDelivery;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -148,125 +142,15 @@ class PlatformCardsPublish extends Command
             ->pluck('platform_id')
             ->all();
 
-        /**
-         * 逐一檢查文章是否有被發表到社群平台
-         */
+        $delivery = app(CardDelivery::class);
         foreach ($cards as $card) {
-            /**
-             * 爬出該文章目前發表到的社群平台當中的資料
-             * 透過 array_diff 來找出還沒有發表過去的社群平台
-             */
-            $platformCards = $card->platformCards->whereIn('platform_id', $platforms)->pluck('platform_id')->all();
-            $platformDiff = array_diff($platforms, $platformCards);
-
-            /**
-             * 有社群平台還沒被發表到
-             */
-            if (count($platformDiff) != 0) {
-                /**
-                 * foreach 每個社群平台 ID
-                 * 並透過任務排程再排一次任務
-                 */
-                foreach ($platformDiff as $platformID) {
-                    $platform = Platform::find($platformID);
-
-                    /**
-                     * 延遲模式
-                     * 社群文章如果在 $delayMinutes 分鐘內，已經有通過文章的話，
-                     * 那就先暫時休息避免短時間通過大量文章，造成洪流攻擊社群平台而遭處置。
-                     */
-                    if ($this->delayMode) {
-                        $platformCard = PlatformCards::where('platform_id', $platform->id)->orderBy('updated_at', 'DESC')->first();
-                        $now = Carbon::now()->subMinutes($this->delayMinutes);
-
-                        /**
-                         * 判斷該 $platform 社群平台有沒有在本次排程當中被標註跳過
-                         */
-                        if (in_array($platform->id, $skipPlatforms)) {
-                            // echo something ...
-
-                            continue;
-                        }
-
-                        /**
-                         * 判斷該社群平台有沒有在過去 $this->delayMinutes 分鐘內
-                         * 有文章被發表到 $platform 社群平台
-                         */
-                        if ($now->timestamp <= $platformCard->updated_at->timestamp) {
-                            // echo something ...
-
-                            continue;
-                        } else {
-                            /**
-                             * $platform 社群平台接下來會被追加排程任務了
-                             * 因此接下來的任務排程判斷都需要被跳過
-                             */
-                            array_push($skipPlatforms, $platform->id);
-                        }
-                    }
-
-                    switch ($platform->type) {
-                        /**
-                         * 丟給負責發表文章到 Facebook 的 Job
-                         */
-                        case Platform::TYPE_FACEBOOK:
-                            dispatch(new FacebookPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Twitter 的 Job
-                         */
-                        case Platform::TYPE_TWITTER:
-                            dispatch(new TwitterPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Plurk 的 Job
-                         */
-                        case Platform::TYPE_PLURK:
-                            dispatch(new PlurkPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Discord 的 Job
-                         */
-                        case Platform::TYPE_DISCORD:
-                            dispatch(new DiscordPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Tumblr 的 Job
-                         */
-                        case Platform::TYPE_TUMBLR:
-                            dispatch(new TumblrPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Telegram 的 Job
-                         */
-                        case Platform::TYPE_TELEGRAM:
-                            dispatch(new TelegramPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 丟給負責發表文章到 Bsky 的 Job
-                         */
-                        case Platform::TYPE_BSKY:
-                            dispatch(new BskyPublishJob($card, $platform))->onQueue('highest');
-                            break;
-
-                        /**
-                         * 其它並不在支援名單當中的社群
-                         */
-                        default:
-                            /**
-                             * 直接把資料寫入 Activity log 以便日後查核
-                             */
-                            activity('social cards - undefined publish')
-                                ->performedOn($card)
-                                ->log(json_encode($card));
-                            break;
-                    }
+            foreach ($platforms as $platformId) {
+                if ($this->delayMode && (in_array($platformId, $skipPlatforms, true)
+                    || PlatformCards::where('platform_id', $platformId)->where('updated_at', '>=', $date)->exists())) {
+                    continue;
+                }
+                if ($delivery->schedule($card->id, Platform::ACTION_PUBLISH, $platformId)) {
+                    $skipPlatforms[] = $platformId;
                 }
             }
         }

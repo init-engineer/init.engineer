@@ -225,6 +225,8 @@
                             :text="__('Dashboard')"
                             class="dropdown-item" />
 
+                        <x-utils.link :href="route('frontend.social.appeals.index')" text="發言處置與申訴" class="dropdown-item" />
+
                         {{-- 我的帳號 --}}
                         <x-utils.link
                             :href="route('frontend.user.account')"

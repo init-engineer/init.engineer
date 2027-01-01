@@ -17,6 +17,14 @@ class UserObserver
         $this->logPasswordHistory($user);
     }
 
+    public function updating(User $user): void
+    {
+        // Verification belongs to the old address, including edits made by an administrator.
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+    }
+
     /**
      * @param  User  $user
      */

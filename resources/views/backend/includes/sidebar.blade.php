@@ -94,6 +94,7 @@
 
         @if (
             $logged_in_user->hasAllAccess() ||
+            $logged_in_user->hasRole(config('boilerplate.access.role.social_admin')) ||
             (
                 $logged_in_user->can('admin.social') ||
                 $logged_in_user->can('admin.social.platform') ||
@@ -121,6 +122,7 @@
             <li class="c-sidebar-nav-dropdown {{activeClass(
                 Route::is('admin.social.platform.*') ||
                 Route::is('admin.social.ads.*') ||
+                Route::is('admin.social.moderation.*') ||
                 Route::is('admin.social.cards.*') ||
                 Route::is('admin.social.comments.*') ||
                 Route::is('admin.social.reviews.*'), 'c-open c-show') }}">
@@ -131,6 +133,12 @@
                     :text="__('Social Sidebar')" />
 
                 <ul class="c-sidebar-nav-dropdown-items">
+                    @if ($logged_in_user->hasRole(config('boilerplate.access.role.social_admin')))
+                        <li class="c-sidebar-nav-item">
+                            <x-utils.link :href="route('admin.social.moderation.index')" class="c-sidebar-nav-link"
+                                text="廣告與檢舉複核" :active="activeClass(Route::is('admin.social.moderation.*'), 'c-active')" />
+                        </li>
+                    @endif
                     @if (
                         $logged_in_user->hasAllAccess() ||
                         (

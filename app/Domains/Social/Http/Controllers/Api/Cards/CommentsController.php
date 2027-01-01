@@ -6,6 +6,10 @@ use App\Domains\Social\Http\Requests\Api\Comments\StoreCommentsRequest;
 use App\Domains\Social\Http\Resources\CommentCollection;
 use App\Domains\Social\Http\Resources\CommentResource;
 use App\Domains\Social\Models\Cards;
+use App\Domains\Social\Models\Comments;
+use App\Domains\Social\Services\Posting\Contribution;
+use App\Domains\Social\Services\Posting\PostingAttempt;
+use App\Domains\Social\Services\Moderation\ModerationGate;
 use App\Domains\Social\Services\CommentsService;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Str;
@@ -38,8 +42,9 @@ class CommentsController extends Controller
     public function index(Cards $card)
     {
         return new CommentCollection($card->comments()
+            ->visible()
             ->whereNull('reply')
-            ->with(['replys' => fn ($query) => $query->where('card_id', $card->getKey())])
+            ->with(['replys' => fn ($query) => $query->visible()->where('card_id', $card->getKey())])
             ->latest('id')
             ->paginate());
     }
@@ -50,18 +55,34 @@ class CommentsController extends Controller
      *
      * @return \Illuminate\Http\JsonResponse
      */
-    public function store(StoreCommentsRequest $request, Cards $card)
+    public function store(StoreCommentsRequest $request, Cards $card, Contribution $writer, ModerationGate $gate)
     {
         $data = $request->validated();
-        $data['card_id'] = $card->id;
-        $data['platform_id'] = 1; // ID:1 固定為本地平台
-        $data['comment_id'] = Str::random(32);
-        $data['user_id'] = $request->user()->id;
-        $data['user_name'] = $request->user()->name;
-        $data['user_avatar'] = $request->user()->avatar;
+        $reply = $data['reply'] ?? null;
+        $attempt = PostingAttempt::comment($data['comments'], $card->id, $reply);
+        $result = $writer->write($request, $attempt, function ($user) use ($card, $reply, $data) {
+            $current = Cards::publish()->lockForUpdate()->find($card->id);
+            abort_unless($current, 404);
+            if ($reply !== null) {
+                $parent = $current->comments()->visible()->whereNull('reply')
+                    ->where('comment_id', $reply)->lockForUpdate()->first();
+                abort_unless($parent && $parent->comment_id === $reply, 404);
+            }
 
-        $comment = $this->service->store($data);
+            return $this->service->store($data + [
+                'card_id' => $current->id, 'platform_id' => 1, 'comment_id' => Str::random(32),
+                'user_id' => $user->id, 'user_name' => $user->name, 'user_avatar' => $user->avatar,
+            ]);
+        });
 
-        return new CommentResource($comment);
+        $comment = Comments::visible()->where('card_id', $card->id)->where('platform_id', 1)
+            ->where('user_id', (string) $request->user()->id)->find($result->id);
+        if (!$comment || !$gate->allows($comment)) {
+            return $writer->held();
+        }
+        $writer->contributor($request->user()->id);
+
+        return (new CommentResource($comment))->additional(['replayed' => $result->replayed])
+            ->response()->setStatusCode($result->replayed ? 200 : 201);
     }
 }

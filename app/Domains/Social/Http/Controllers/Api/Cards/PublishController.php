@@ -14,130 +14,73 @@ use App\Domains\Social\Services\AdsService;
 use App\Domains\Social\Services\CardsService;
 use App\Domains\Social\Services\Image\ImagesGenerator;
 use App\Http\Controllers\Controller;
-use Illuminate\Container\Container;
+use App\Domains\Social\Services\Posting\Contribution;
+use App\Domains\Social\Services\Posting\PostingAttempt;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
-/**
- * Class PublishController.
- */
 class PublishController extends Controller
 {
-    /**
-     * @var CardsService
-     */
-    protected $service;
-
-    /**
-     * PublishController constructor.
-     *
-     * @param CardsService $service
-     */
-    public function __construct(CardsService $service)
+    public function __construct(private CardsService $service, private Contribution $contribution)
     {
-        $this->service = $service;
     }
 
-    /**
-     * 文字投稿
-     *
-     * @param PublishArticleRequest $request
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function article(PublishArticleRequest $request)
     {
-        /**
-         * 整理文字投稿資訊
-         */
-        $data = $request->validated();
-        $data['model_id'] = $request->user()->id;
-
-        /**
-         * 透過 ImagesGenerator 去產生文字圖片
-         */
-        $container = Container::getInstance();
-        $generator = $container->make(ImagesGenerator::class);
-        $picture = $generator->content($data['content'])
-            ->theme($data['config']['theme'])
-            ->font($data['config']['font'])
-            ->build();
-
-        /**
-         * 處理投稿資訊的文字資訊
-         */
-        $data['picture'] = [
-            'local' => $picture['picture'],
-            'storage' => null,
-            'imgur' => null,
-        ];
-
-        /**
-         * 處理投稿資訊的設定資訊
-         */
-        $data['config'] = [
-            'type' => 'article',
-            'theme' => $data['config']['theme'],
-            'font' => $data['config']['font'],
-            'ads' => $picture['ads'],
-        ];
-
-        $data['ip_address'] = $request->ip();
-        $data['user_agent'] = $request->header('User-Agent');
-
-        /**
-         * 將文字投稿寫入
-         */
-        $card = $this->service->store($data);
-
-        if ($picture['ads']['result']) {
-            $adsService = $container->make(AdsService::class);
-            $adsService->deploy(Ads::find($picture['ads']['data']['id']), $card);
-        }
-
-        event(new ArticleCreated($card));
-
-        return new CardResource($card);
+        return $this->submit($request, false);
     }
 
-    /**
-     * 圖片投稿
-     *
-     * @param PublishPictureRequest $request
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function picture(PublishPictureRequest $request)
     {
-        /**
-         * 將圖片儲存到 Local 當中
-         */
-        $path = $request->file('picture')->store('public/cards/custom');
-        $path = str_replace('public', 'storage', $path);
+        return $this->submit($request, true);
+    }
 
-        /**
-         * 整理圖片投稿資訊
-         */
+    private function submit(Request $request, bool $upload)
+    {
         $data = $request->validated();
-        $data['model_id'] = $request->user()->id;
-        $data['picture'] = [
-            'local' => $path,
-            'storage' => null,
-            'imgur' => null,
-        ];
-        $data['config'] = [
-            'type' => 'picture',
-        ];
+        $attempt = PostingAttempt::post($data['content'],
+            $upload ? hash_file('sha256', $data['picture']->getRealPath()) : null);
+        $path = null;
+        try {
+            $result = $this->contribution->write($request, $attempt, function ($user) use ($data, $upload, &$path) {
+                if ($upload) {
+                    $path = $data['picture']->store('private/cards/custom', 'local');
+                    abort_unless($path, 500);
+                    $config = ['type' => 'picture'];
+                } else {
+                    $image = app(ImagesGenerator::class)->content($data['content'])
+                        ->theme($data['config']['theme'])->font($data['config']['font'])->build();
+                    $path = $image['picture'];
+                    $config = ['type' => 'article', 'ads' => $image['ads']] + $data['config'];
+                }
+                $card = $this->service->store([
+                    'model_id' => $user->id, 'content' => $data['content'], 'config' => $config,
+                    'picture' => ['local' => $path], 'ip_address' => null, 'user_agent' => null,
+                ]);
+                if ($config['ads']['result'] ?? false) {
+                    app(AdsService::class)->deploy(Ads::findOrFail($config['ads']['data']['id']), $card);
+                }
 
-        $data['ip_address'] = $request->ip();
-        $data['user_agent'] = $request->header('User-Agent');
+                return $card;
+            });
+        } catch (\Throwable $e) {
+            if ($path && str_starts_with($path, 'private/cards/')) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
 
-        /**
-         * 將圖片投稿寫入
-         */
-        $card = $this->service->store($data);
+        // Never serialize an unscoped model from the transaction, even on receipt replay.
+        $card = Cards::publish()->where('model_id', $request->user()->id)->find($result->id);
+        if (!$card || !$card->canBePublished()) {
+            return $this->contribution->held();
+        }
+        if (!$result->replayed) {
+            event($upload ? new PictureCreated($card) : new ArticleCreated($card));
+        }
 
-        event(new PictureCreated($card));
-
-        return new CardResource($card);
+        return (new CardResource($card))->additional(['replayed' => $result->replayed])
+            ->response()->setStatusCode($result->replayed ? 200 : 201);
     }
 
     /**
@@ -150,6 +93,8 @@ class PublishController extends Controller
      */
     public function publish(PublishPlatformRequest $request, Cards $card)
     {
-
+        // This legacy placeholder never dispatched a job. Only the authorized
+        // backend platform route can request a manual delivery.
+        abort(404);
     }
 }

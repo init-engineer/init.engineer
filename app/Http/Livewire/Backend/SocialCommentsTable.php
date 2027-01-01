@@ -5,6 +5,7 @@ namespace App\Http\Livewire\Backend;
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Comments;
 use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\Moderation\ModerationGate;
 use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Computed;
@@ -63,7 +64,7 @@ class SocialCommentsTable extends DataTable
             }]);
         }
 
-        return $query
+        return ModerationGate::unrestricted($query)
             ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));

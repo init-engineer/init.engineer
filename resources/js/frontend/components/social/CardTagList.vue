@@ -8,7 +8,7 @@
     >
       <div class="card-tag-shadow" :class="`btn-${link.type}`"></div>
       <div class="card-tag text-center" :class="`btn-${link.type}`">
-        <a class="text-white text-decoration-none" :href="link.url">
+        <a class="text-white text-decoration-none" :href="link.url" rel="noopener noreferrer ugc nofollow">
           {{ link.type.toUpperCase() }}
         </a>
       </div>
@@ -35,7 +35,7 @@ export default {
     axios
       .get(`/api/social/cards/${this.cid}/links`)
       .then(function (response) {
-        self.links = response.data.data;
+        self.links = response.data.data.filter(link => /^https?:\/\//i.test(link.url));
       })
       .catch(function (error) {
         Swal.fire(

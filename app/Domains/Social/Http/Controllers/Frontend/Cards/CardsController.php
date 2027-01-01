@@ -4,6 +4,7 @@ namespace App\Domains\Social\Http\Controllers\Frontend\Cards;
 
 use App\Domains\Social\Models\Cards;
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Class CardsController.
@@ -43,6 +44,19 @@ class CardsController extends Controller
     {
         return view('frontend.social.show')
             ->with('cards', $id);
+    }
+
+    public function media(int $id, string $file)
+    {
+        // Never serve files by request path. Re-read the current, unrestricted row on every fetch.
+        $card = Cards::publish()->find($id);
+        $path = $card?->picture['local'] ?? '';
+        abort_unless(preg_match('~^private/cards/(custom|images)/[a-zA-Z0-9]+\.(png|jpe?g|gif)$~D', $path)
+            && basename($path) === $file && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, headers: [
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

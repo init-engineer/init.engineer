@@ -12,7 +12,8 @@
           <h5 class="float-left mt-0">{{ comment.user_name }}</h5>
           <p class="float-right mt-0">{{ comment.created_at }}</p>
         </div>
-        <p>{{ comment.content }}</p>
+        <UserText :text="comment.content" />
+        <ReportButton v-if="canReport" :cid="cid" :comment="comment.id" label="留言" />
         <div
           class="media mt-2"
           v-for="(reply, rindex) in comment.replys"
@@ -29,7 +30,8 @@
               <h5 class="float-left mt-0">{{ reply.user_name }}</h5>
               <p class="float-right mt-0">{{ reply.created_at }}</p>
             </div>
-            <p>{{ reply.content }}</p>
+            <UserText :text="reply.content" />
+            <ReportButton v-if="canReport" :cid="cid" :comment="reply.id" label="回覆" />
           </div>
         </div>
       </div>
@@ -65,9 +67,14 @@
 </template>
 
 <script>
+import ReportButton from "./ReportButton.vue";
+import UserText from "./UserText.vue";
+
 export default {
   name: "CommentsList",
+  components: { ReportButton, UserText },
   props: {
+    canReport: Boolean,
     cid: {
       type: Number,
       required: true,
