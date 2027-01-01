@@ -16,3 +16,9 @@
  * Layout
  */
 @import "layout/button";
+
+.c-footer {
+  flex-basis: auto;
+  height: auto;
+  min-height: $footer-height;
+}

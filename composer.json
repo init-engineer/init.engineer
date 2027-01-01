@@ -60,7 +60,11 @@
             "@php artisan vendor:publish --force --tag=livewire:assets --ansi",
             "@php artisan vendor:publish --provider=\"romanzipp\\QueueMonitor\\Providers\\QueueMonitorProvider\" --tag=assets --force --ansi"
         ],
+        "post-install-cmd": [
+            "@php deploy/write-revision.php"
+        ],
         "post-update-cmd": [
+            "@php deploy/write-revision.php",
             "@php artisan vendor:publish --tag=laravel-assets --ansi"
         ],
         "post-root-package-install": [
