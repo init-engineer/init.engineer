@@ -92,7 +92,6 @@
                         <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="current-password" />
                     </div>
                 </div><!--form-group-->
-                @include('frontend.auth.includes.two-factor-code')
                 @include('frontend.auth.includes.captcha', ['action' => 'login'])
                 <x-utils.link :href="route('frontend.auth.password.request')" class="btn btn-link" :text="__('Forgot Your Password?')" />
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Login') }}</button>
@@ -138,7 +137,6 @@
                         <input type="password" name="password" id="password" class="form-control form-control-lg" placeholder="{{ __('Password') }}" maxlength="255" required autofocus autocomplete="current-password" />
                     </div>
                 </div><!--form-group-->
-                @include('frontend.auth.includes.two-factor-code')
                 @include('frontend.auth.includes.captcha', ['action' => 'login'])
                 <x-utils.link :href="route('frontend.auth.password.request')" class="btn btn-link" :text="__('Forgot Your Password?')" />
                 <button class="btn btn-dos btn-lg btn-block my-4" type="submit">{{ __('Login') }}</button>

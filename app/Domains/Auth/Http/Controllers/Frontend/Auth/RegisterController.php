@@ -80,6 +80,7 @@ class RegisterController extends Controller
     public function showRegistrationForm()
     {
         abort_unless(config('boilerplate.access.user.registration'), 404);
+        session()->forget(['login_challenge', 'social_challenge']);
 
         return view('frontend.auth.register');
     }

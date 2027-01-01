@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Auth\Events\User\UserLoggedIn;
 use App\Domains\Auth\Http\Middleware\TwoFactorAuthenticationStatus;
 use App\Domains\Auth\Models\User;
 use App\Http\Livewire\Frontend\TwoFactorAuthentication as EnrollTwoFactor;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\OtherDeviceLogout;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laragear\TwoFactor\Models\TwoFactorAuthentication;
@@ -69,28 +73,137 @@ class TwoFactorUpgradeTest extends TestCase
         $this->assertFalse($user->fresh()->hasTwoFactorEnabled());
     }
 
+    public function test_only_valid_credentials_can_start_a_password_challenge(): void
+    {
+        $user = $this->protectedUser();
+        $this->get('/register')->assertOk()->assertDontSee('2fa_code');
+        $this->get('/login')->assertOk()->assertDontSee('2fa_code');
+        $this->post('/login', ['email' => $user->email, 'password' => Str::random()])
+            ->assertRedirect('/login')->assertSessionHasErrors('email')
+            ->assertSessionMissing('login_challenge')->assertSessionMissing('_old_input.password');
+        $this->get('/login/verify')->assertRedirect('/login');
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
     public function test_enabled_accounts_need_the_second_factor_for_password_login(): void
     {
         $user = $this->protectedUser();
-        $credentials = ['email' => $user->email, 'password' => ']EqZL4}zBT'];
-
-        $this->post('/login', $credentials)->assertSessionHasErrors('email');
+        Event::fake([Login::class, UserLoggedIn::class]);
+        $cookie = auth()->guard()->getRecallerName();
+        $this->get('/login?redirect=%2Faccount');
+        $this->post('/login', $this->credentials($user) + ['remember' => '1', '2fa_code' => $user->makeTwoFactorCode()])
+            ->assertRedirect('/login/verify')->assertCookieMissing($cookie)
+            ->assertSessionMissing('auth.password_confirmed_at');
+        $this->assertSame(['user', 'factor', 'changed', 'remember', 'expires'], array_keys(session('login_challenge')));
+        $this->get('/login/verify')->assertOk()->assertSee('2fa_code')
+            ->assertDontSee('name="password"', false)->assertDontSee('name="email"', false);
+        $this->post('/login/verify', ['2fa_code' => 'invalid'])
+            ->assertRedirect('/login/verify')->assertSessionHasErrors('2fa_code')
+            ->assertSessionMissing('_old_input.2fa_code')->assertCookieMissing($cookie);
         $this->assertGuest();
-        $this->post('/login', $credentials + ['2fa_code' => $user->makeTwoFactorCode()])->assertRedirect();
+        Event::assertNotDispatched(Login::class);
+        Event::assertNotDispatched(UserLoggedIn::class);
+        $this->assertNull($user->fresh()->last_login_at);
+
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])
+            ->assertRedirect('/account')->assertCookie($cookie)->assertSessionHas('auth.password_confirmed_at')
+            ->assertSessionMissing('url.intended')->assertSessionMissing('login_challenge');
         $this->assertAuthenticatedAs($user);
+        Event::assertDispatchedTimes(Login::class, 1);
+        Event::assertDispatchedTimes(UserLoggedIn::class, 1);
+    }
+
+    public function test_cancel_expiry_and_switching_accounts_discard_the_challenge(): void
+    {
+        $user = $this->protectedUser();
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->get('/login')->assertSessionMissing('login_challenge');
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])->assertRedirect('/login');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->get('/register')->assertSessionMissing('login_challenge');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->travel(5)->minutes();
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])
+            ->assertRedirect('/login')->assertSessionMissing('login_challenge');
+        $this->assertGuest();
+
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->post('/login', [])->assertSessionHasErrors('email')->assertSessionMissing('login_challenge');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $other = User::factory()->user()->create();
+        $this->post('/login', ['email' => $other->email, 'password' => 'secret'])
+            ->assertRedirect('/dashboard')->assertSessionMissing('login_challenge');
+        $this->assertAuthenticatedAs($other);
+    }
+
+    public function test_account_restrictions_are_rechecked_before_completing_login(): void
+    {
+        $user = $this->protectedUser();
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $user->update(['active' => false]);
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])
+            ->assertRedirect('/login')->assertSessionMissing('login_challenge');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login')->assertSessionMissing('login_challenge');
+        $user->update(['active' => true]);
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $user->update(['password_changed_at' => now()]);
+        $this->get('/login/verify')->assertRedirect('/login')->assertSessionMissing('login_challenge');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $user->disableTwoFactorAuth();
+        $this->post('/login/verify')->assertRedirect('/login')->assertSessionMissing('login_challenge');
+        $this->assertGuest();
+    }
+
+    public function test_admin_without_a_factor_still_has_to_enroll_before_backend_access(): void
+    {
+        config(['boilerplate.access.user.admin_requires_2fa' => true]);
+        $this->withMiddleware(TwoFactorAuthenticationStatus::class);
+        $admin = User::factory()->admin()->create();
+        $this->post('/login', ['email' => $admin->email, 'password' => 'secret'])
+            ->assertRedirect('/admin/dashboard')->assertSessionMissing('login_challenge');
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/admin/dashboard')->assertRedirect('/account/2fa/enable');
+    }
+
+    public function test_password_and_second_factor_share_login_throttling(): void
+    {
+        $user = $this->protectedUser();
+        $this->post('/login', ['email' => $user->email, 'password' => Str::random()])->assertSessionHasErrors('email');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/login/verify', ['2fa_code' => 'invalid'])->assertSessionHasErrors('2fa_code');
+        }
+        $this->postJson('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])->assertTooManyRequests();
+        $this->assertGuest();
+        $this->travel(61)->seconds();
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_single_login_does_not_require_resubmitting_the_password(): void
+    {
+        config(['boilerplate.access.user.single_login' => true]);
+        Event::fake([OtherDeviceLogout::class]);
+        $user = $this->protectedUser();
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        Event::assertNotDispatched(OtherDeviceLogout::class);
+        $this->post('/login/verify', ['2fa_code' => $user->makeTwoFactorCode()])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->password !== $user->fresh()->password);
+        Event::assertDispatchedTimes(OtherDeviceLogout::class, 1);
     }
 
     public function test_a_recovery_code_can_only_be_used_once(): void
     {
         $user = $this->protectedUser();
-        $credentials = [
-            'email' => $user->email, 'password' => ']EqZL4}zBT',
-            '2fa_code' => $user->getRecoveryCodes()->first()['code'],
-        ];
-        $this->post('/login', $credentials);
+        $code = ['2fa_code' => $user->getRecoveryCodes()->first()['code']];
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->post('/login/verify', $code);
         $this->assertAuthenticatedAs($user);
         $this->logout();
-        $this->post('/login', $credentials)->assertSessionHasErrors('email');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->post('/login/verify', $code)->assertSessionHasErrors('2fa_code');
         $this->assertGuest();
     }
 
@@ -152,7 +265,8 @@ class TwoFactorUpgradeTest extends TestCase
         Socialite::shouldReceive('user')->once()->andReturn($profile);
 
         $this->get('/login?redirect=%2Fcards')->assertSessionHas('url.intended', '/cards');
-        $this->get('/login/github/callback')->assertRedirect('/login/two-factor');
+        $this->post('/login', $this->credentials($user))->assertRedirect('/login/verify');
+        $this->get('/login/github/callback')->assertRedirect('/login/two-factor')->assertSessionMissing('login_challenge');
         $this->assertGuest();
         $this->get('/login/two-factor')->assertOk()->assertSee('2fa_code');
         $this->post('/login/two-factor', ['2fa_code' => $user->makeTwoFactorCode()])
@@ -179,6 +293,11 @@ class TwoFactorUpgradeTest extends TestCase
             'password' => 'OC4Nzu270N!QBVi%U%qX', 'password_confirmation' => 'OC4Nzu270N!QBVi%U%qX',
         ])->assertRedirect('/login')->assertSessionHasNoErrors();
         $this->assertGuest();
+    }
+
+    private function credentials(User $user): array
+    {
+        return ['email' => $user->email, 'password' => ']EqZL4}zBT'];
     }
 
     private function protectedUser(): User

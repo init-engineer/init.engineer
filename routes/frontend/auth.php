@@ -118,6 +118,8 @@ Route::group([
                     ->push(__('Login'), route('frontend.auth.login'));
             });
         Route::post('login', [LoginController::class, 'login']);
+        Route::match(['get', 'post'], 'login/verify', [LoginController::class, 'challenge'])
+            ->name('login.challenge');
 
         // Registration
         Route::get('register', [RegisterController::class, 'showRegistrationForm'])

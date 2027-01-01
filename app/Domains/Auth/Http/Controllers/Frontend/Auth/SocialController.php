@@ -27,6 +27,7 @@ class SocialController extends Controller
     public function redirect($provider)
     {
         abort_unless(config("services.$provider.active"), 404);
+        session()->forget(['login_challenge', 'social_challenge']);
         $response = Socialite::driver($provider)->redirect();
 
         // OAuth 1 uses an object internally. Keep only scalars in the encrypted JSON session.
@@ -47,6 +48,7 @@ class SocialController extends Controller
     public function callback($provider, UserService $userService)
     {
         abort_unless(config("services.$provider.active"), 404);
+        session()->forget(['login_challenge', 'social_challenge']);
         if ($provider === 'twitter') {
             $credentials = session()->pull('twitter_credentials');
             abort_unless($credentials, 403);
