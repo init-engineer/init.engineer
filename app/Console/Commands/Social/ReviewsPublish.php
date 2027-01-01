@@ -191,7 +191,7 @@ class ReviewsPublish extends Command
             /**
              * 根據規則結果
              */
-            if ($result) {
+            if ($result && $card->canBePublished()) {
                 /**
                  * 將文章切換為已認證狀態
                  */

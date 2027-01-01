@@ -166,6 +166,15 @@
                                         ])" :text="__('Login')" class="btn btn-info btn-lg" />
                                     </div>
                                 </div>
+                            @elseif (! $logged_in_user->isActive())
+                                <p>@lang('Your account has been deactivated.')</p>
+                            @elseif (! $logged_in_user->canSubmitContent())
+                                <p class="my-2">
+                                    @lang('Verify your email address before submitting a post or comment.')
+                                    <a class="btn btn-info btn-sm my-1" href="{{ route('frontend.auth.verification.notice') }}">
+                                        @lang('Verify email or resend the verification link')
+                                    </a>
+                                </p>
                             @else
                                 <comments-reply name="{{ $logged_in_user->name }}" picture="{{ $logged_in_user->avatar }}"
                                     cid="{{ $cards->id }}"></comments-reply>

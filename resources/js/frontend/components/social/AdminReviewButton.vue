@@ -196,6 +196,11 @@ export default {
               return;
             }
           }
+          if (error.response?.status === 403 && error.response.data?.message) {
+            self.states = "vote";
+            Swal.fire({ icon: "warning", text: error.response.data.message });
+            return;
+          }
           /**
            * 處理不明的例外錯誤
            */

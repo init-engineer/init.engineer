@@ -60,6 +60,8 @@
 </template>
 
 <script>
+import { promptForVerification } from "./verification";
+
 export default {
   name: "CommentsReply",
   props: {
@@ -97,6 +99,7 @@ export default {
         })
         .catch(function (error) {
           self.status = "wait";
+          if (promptForVerification(error)) return;
           Swal.fire(
             "噢噗！怪怪的？",
             '留言時發生了一些錯誤，可以的話，把這項問題拿到<a href="https://github.com/init-engineer/init.engineer"> GitHub repo </a>發個 issue 給我，謝謝你 m(_ _)m',

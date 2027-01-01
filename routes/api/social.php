@@ -6,6 +6,7 @@ use App\Domains\Social\Http\Controllers\Api\Cards\LinksController;
 use App\Domains\Social\Http\Controllers\Api\Cards\PublishController;
 use App\Domains\Social\Http\Controllers\Api\Cards\ReviewController;
 use App\Domains\Social\Http\Middleware\EnsureCardIsNotBlocked;
+use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
 
 /**
  * All route names are prefixed with 'api.social'.
@@ -35,6 +36,7 @@ Route::group([
             'as' => 'publish.',
             'middleware' => [
                 'auth',
+                EnsureVerifiedContributor::class,
             ],
         ], function () {
             /**
@@ -76,7 +78,8 @@ Route::group([
                 /**
                  * 進行留言
                  */
-                Route::post('/comments', [CommentsController::class, 'store'])->name('store');
+                Route::post('/comments', [CommentsController::class, 'store'])->name('store')
+                    ->middleware(EnsureVerifiedContributor::class);
 
                 /**
                  * 獲得投票結果

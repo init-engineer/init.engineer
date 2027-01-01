@@ -64,6 +64,10 @@ class TwitterPushCommentJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->platformCard->card()->first()?->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Blog Name、Consumer Key、Consumer Secret、Token、Token Secret 是否為空
          */

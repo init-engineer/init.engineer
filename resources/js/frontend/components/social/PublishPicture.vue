@@ -384,6 +384,8 @@
 </template>
 
 <script>
+import { promptForVerification } from "./verification";
+
 export default {
     name: "PublishArticle",
     data() {
@@ -565,6 +567,7 @@ export default {
                 .catch((error) => {
                     // 圖片投稿失敗，將目前裝態改為初始狀態，並顯示 Error 通知
                     self.final = null;
+                    if (promptForVerification(error)) return;
                     Swal.fire(
                         "噢噗！怪怪的？",
                         '投稿圖片時發生了一些錯誤，可以的話，把這項問題拿到<a href="https://github.com/init-engineer/init.engineer"> GitHub repo </a>發個 issue 給我，謝謝你 m(_ _)m',

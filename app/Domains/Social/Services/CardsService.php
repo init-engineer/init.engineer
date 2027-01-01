@@ -186,6 +186,10 @@ class CardsService extends BaseService
      */
     public function mark(Cards $cards, $status): Cards
     {
+        if ($status) {
+            $this->ensurePublishable($cards);
+        }
+
         $cards->active = $status;
 
         if ($cards->save()) {
@@ -195,6 +199,13 @@ class CardsService extends BaseService
         }
 
         throw new GeneralException(__('There was a problem updating this cards. Please try again.'));
+    }
+
+    public function ensurePublishable(Cards $cards): void
+    {
+        abort_unless($cards->isPublish(), 404);
+        abort_unless($cards->canBePublished(), 403,
+            __('The author needs an active account and a verified email address before publication.'));
     }
 
     /**

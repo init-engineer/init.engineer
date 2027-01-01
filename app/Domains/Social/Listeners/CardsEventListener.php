@@ -64,17 +64,17 @@ class CardsEventListener
      */
     private function notification(array $data): void
     {
+        $card = Cards::find($data['id']);
+        if (! $card?->canBePublished()) {
+            return;
+        }
+
         /**
          * 先把需要通知的社群平台抓出來
          */
         $platforms = Platform::where('action', Platform::ACTION_NOTIFICATION)
             ->active()
             ->get();
-
-        /**
-         * 先把文章 ORM 物件抓出來
-         */
-        $card = Cards::find($data['id']);
 
         /**
          * 根據社群平台逐一通知

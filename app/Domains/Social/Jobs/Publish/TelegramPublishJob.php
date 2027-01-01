@@ -56,6 +56,10 @@ class TelegramPublishJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->cards->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Access token 與 Chat ID 是否為空
          */

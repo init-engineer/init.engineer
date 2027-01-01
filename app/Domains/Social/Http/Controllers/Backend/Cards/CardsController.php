@@ -96,6 +96,8 @@ class CardsController extends Controller
      */
     public function platform(Cards $cards)
     {
+        $this->cardsService->ensurePublishable($cards);
+
         /**
          * 先把需要發表的社群平台抓出來
          */
@@ -183,6 +185,8 @@ class CardsController extends Controller
      */
     public function notification(Cards $cards)
     {
+        $this->cardsService->ensurePublishable($cards);
+
         /**
          * 先把需要通知的社群平台抓出來
          */

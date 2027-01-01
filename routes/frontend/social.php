@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Social\Http\Controllers\Frontend\Cards\CardsController;
+use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
 use App\Domains\Social\Models\Cards;
 use Tabuna\Breadcrumbs\Trail;
 
@@ -52,6 +53,7 @@ Route::group([
             Route::group([
                 'prefix' => 'publish',
                 'as' => 'publish.',
+                'middleware' => EnsureVerifiedContributor::class,
             ], function () {
                 Route::get('article', [CardsController::class, 'article'])
                     ->name('article')

@@ -64,6 +64,10 @@ class FacebookPushCommentJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->platformCard->card()->first()?->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Page ID、Access Token 是否為空
          */

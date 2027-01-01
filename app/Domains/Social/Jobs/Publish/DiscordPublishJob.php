@@ -60,6 +60,10 @@ class DiscordPublishJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->cards->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Webhook URL 是否為空
          */

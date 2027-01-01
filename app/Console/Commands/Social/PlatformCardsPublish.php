@@ -163,6 +163,10 @@ class PlatformCardsPublish extends Command
              * 有社群平台還沒被發表到
              */
             if (count($platformDiff) != 0) {
+                if (! $card->canBePublished()) {
+                    continue;
+                }
+
                 /**
                  * foreach 每個社群平台 ID
                  * 並透過任務排程再排一次任務

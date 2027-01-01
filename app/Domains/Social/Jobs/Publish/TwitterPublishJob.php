@@ -65,6 +65,10 @@ class TwitterPublishJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->cards->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Blog Name、Consumer Key、Consumer Secret、Token、Token Secret 是否為空
          */

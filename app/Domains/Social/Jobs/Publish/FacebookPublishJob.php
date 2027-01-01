@@ -61,6 +61,10 @@ class FacebookPublishJob implements ShouldQueue
      */
     public function handle()
     {
+        if (! $this->cards->canBePublished()) {
+            return;
+        }
+
         /**
          * 判斷 Page ID、Access Token 是否為空
          */
