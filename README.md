@@ -12,6 +12,21 @@
 
 PHP 版本與主機設定見 [PHP2Shell 防護與部署檢查](docs/security/php2shell.md)。從 Laravel 8 升級前，請先閱讀 [Laravel 13 與 Passport 13 升級說明](docs/security/laravel-passport-upgrade.md)，特別是金鑰、備份及資料轉換部分。
 
+### 後台 Git 版本
+
+在乾淨的 checkout 或 worktree 執行 `composer install` 時，[建置腳本](deploy/write-revision.php) 會將本機 HEAD 的完整提交碼寫入 `deploy/revision`。未提交的修改不會反映在提交碼中。請將此檔案與同一次建置的程式一起交付，勿跨版本共用或從快取還原。後台版權列顯示前 12 碼，滑鼠移到提交碼上可核對完整值。缺檔、格式錯誤或沒有可信來源時顯示「版本未知」。
+
+若建置目錄沒有 `.git`，請由建置系統傳入該份原始碼的完整 Git SHA（例如 [Heroku Git push 建置的 SOURCE_VERSION](https://devcenter.heroku.com/articles/buildpack-api)）。以下指令在來源 checkout 取得版本，並在由該提交匯出的乾淨目錄中安裝及核對，請沿用上方的部署檢查。
+
+```sh
+sha=$(git rev-parse --verify 'HEAD^{commit}') || exit 1
+cd "$release_dir" || exit 1
+SOURCE_VERSION="$sha" composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader || exit 1
+test "$(cat deploy/revision)" = "$sha" || exit 1
+```
+
+若跳過 Composer scripts 或原地切版，請在開放流量前執行 `php deploy/write-revision.php`（無 `.git` 時同樣傳入該次的 `SOURCE_VERSION`），再核對檔案。不要將版本固定在共用的環境設定。每次執行都會覆寫舊值，無有效版本時寫入空檔。重建 Laravel 設定或視圖快取不會修改此檔案。回退時切回含對應版本檔的完整交付包，或在目標提交重新建置，並依部署流程替換舊行程。
+
 ## 常見問題
 ### Q: 我可以把這份專案下載下來，建立一個「靠北XX」網站嗎？
 如同上面所說的，這份專案是為了[純靠北工程師](https://init.engineer)而量身打造的開源專案，因此不建議使用本專案來建立一個網頁應用服務，我們反而是推薦另一套由我們所建立的開源專案叫做「[哈啦狐 Forumfox](https://github.com/forumfox/forumfox)」，這將會是面向大眾、更適合作為投稿管理、提供匿名投稿的網頁應用系統。

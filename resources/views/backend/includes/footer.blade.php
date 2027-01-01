@@ -6,6 +6,15 @@
         </strong>
 
         @lang('All Rights Reserved')
+        @inject('revision', 'App\Helpers\GitRevision')
+        <span class="text-nowrap" dir="ltr">
+            <span class="d-none d-sm-inline">·</span>
+            @if ($sha = $revision->current())
+                Git <span class="text-monospace user-select-all" title="{{ $sha }}">{{ substr($sha, 0, 12) }}</span>
+            @else
+                @lang('Unknown version')
+            @endif
+        </span>
     </div>
 
     <div class="mfs-auto">
