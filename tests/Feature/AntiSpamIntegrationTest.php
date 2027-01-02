@@ -39,7 +39,7 @@ class AntiSpamIntegrationTest extends TestCase
         Http::preventStrayRequests();
         Storage::fake('local');
         Event::fake([ArticleCreated::class, PictureCreated::class]);
-        $this->user = User::factory()->user()->create();
+        $this->user = User::factory()->user()->create(['created_at' => now()->subHours(169)]);
         $this->actingAs($this->user);
         $this->headers = ['Accept' => 'application/json', 'Idempotency-Key' => (string) Str::uuid()];
         $rules = app(SourceRules::class);

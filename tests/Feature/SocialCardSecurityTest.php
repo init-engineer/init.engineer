@@ -114,7 +114,7 @@ class SocialCardSecurityTest extends TestCase
         $this->getJson("$path/links")->assertNotFound();
         $this->getJson("$path/comments")->assertOk();
         $this->postJson("$path/comments", ['comments' => 'member only'])->assertUnauthorized();
-        $this->actingAs(User::factory()->user()->create())
+        $this->actingAs(User::factory()->user()->create(['created_at' => now()->subDays(8)]))
             ->postJson("$path/comments", ['comments' => 'member comment'])->assertSuccessful();
         $this->getJson("$path/comments")->assertOk()->assertJsonPath('data.0.content', 'member comment');
         $card->update(['active' => true]);

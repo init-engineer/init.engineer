@@ -33,19 +33,15 @@ final class Contribution
             if ($attempt->subjectId !== null) {
                 // A moderator editing somebody else's post needs their own permission too.
                 $this->contributor($request->user()->id);
+            } else {
+                PostingEligibility::ensure($user);
             }
-            $assessment = $this->sources->assess(
-                $attempt->text,
-                PromotionSignature::sources($attempt->text),
-                (bool) $decision->reviewReasons,
-            );
+            $assessment = $this->sources->inspect($attempt->text, $decision->reviewReasons);
             $reasons = $assessment['reasons'];
-            if ($decision->reviewReasons) {
-                $reasons[] = 'repeat_link';
-            }
 
             if ($attempt->kind === 'post' && $attempt->subjectId === null) {
-                $new = $user->created_at?->gt(now()->subSeconds(config('posting_guard.new_account_seconds'))) ?? false;
+                // Keep the first-post challenge reachable during the first eligible day.
+                $new = PostingEligibility::availableAt($user)?->gt(now()->subSeconds(config('posting_guard.new_account_seconds'))) ?? false;
                 $first = !Cards::withoutGlobalScope('moderation')->withTrashed()
                     ->where('model_type', User::class)->where('model_id', $user->id)->exists();
                 $check = $this->challenge->submission($request, $new, $first, (bool) $reasons, $this->guard->overages($user));
@@ -55,6 +51,7 @@ final class Contribution
                 // The provider call can take several seconds. Do not reuse a stale grant.
                 if ($check->outcome === 'verified') {
                     $user = $this->contributor($actor->id);
+                    PostingEligibility::ensure($user);
                     if ($stop = $this->guard->inspect($user, $attempt)->rejection()) {
                         throw new HttpResponseException($stop);
                     }

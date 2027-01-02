@@ -3,6 +3,10 @@
 namespace App\Domains\Social\Services;
 
 use App\Domains\Social\Models\Comments;
+use App\Domains\Social\Models\ModerationCase;
+use App\Domains\Social\Models\PlatformCards;
+use App\Domains\Social\Services\Moderation\ModerationGate;
+use App\Domains\Social\Services\Moderation\SourceRules;
 use App\Exceptions\GeneralException;
 use App\Services\BaseService;
 use Carbon\Carbon;
@@ -22,6 +26,43 @@ class CommentsService extends BaseService
     public function __construct(Comments $comment)
     {
         $this->model = $comment;
+    }
+
+    /** Caller holds the platform link lock. External identities never enter local quotas. */
+    public function import(PlatformCards $link, string $id, string $text, $posted, ?string $parent = null, array $profile = []): bool
+    {
+        $comment = Comments::withTrashed()->where('card_id', $link->card_id)
+            ->where('platform_card_id', $link->id)->where('comment_id', $id)->lockForUpdate()->first();
+        if ($comment) {
+            if ($comment->trashed() || $comment->reply !== $parent) {
+                return false;
+            }
+            if ($comment->content === $text) {
+                // Re-fetching identical text must respect a human approval.
+                if ($profile) {
+                    $comment->update($profile);
+                }
+
+                return true;
+            }
+            if (ModerationCase::where(ModerationCase::keyFor($comment))->whereIn('state', ['rejected', 'hidden', 'cancelled'])
+                ->lockForUpdate()->exists()) {
+                return false;
+            }
+            $comment->update(['content' => $text, 'updated_at' => now()] + $profile);
+        } else {
+            $comment = $this->store([
+                'card_id' => $link->card_id, 'platform_id' => $link->platform_id, 'platform_card_id' => $link->id,
+                'comment_id' => $id, 'content' => $text, 'reply' => $parent, 'created_at' => $posted,
+            ] + $profile);
+        }
+
+        $assessment = app(SourceRules::class)->inspect($text);
+        if ($assessment['hold']) {
+            app(ModerationGate::class)->hold($comment, $assessment['reasons'], $assessment['sources']);
+        }
+
+        return true;
     }
 
     /**

@@ -91,6 +91,11 @@ class SocialSubmissionVerificationTest extends TestCase
         $this->get($link)->assertRedirect();
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
 
+        if ($new) {
+            $this->submit($entry)->assertForbidden()->assertJsonPath('code', 'registration_wait');
+            $this->travel(168)->hours();
+        }
+
         if (in_array($entry, ['article', 'picture'], true)) {
             $this->get("/cards/publish/$entry")->assertOk()->assertSee("<publish-$entry", false);
         }
@@ -152,6 +157,8 @@ class SocialSubmissionVerificationTest extends TestCase
             ->setRaw(['email' => 'verified@example.test', 'email_verified' => true]);
         $user = app(UserService::class)->registerProvider($profile, 'google');
         $this->actingAs($user);
+        $this->submit('comment')->assertForbidden()->assertJsonPath('code', 'registration_wait');
+        $this->travel(168)->hours();
         $this->submit('comment')->assertSuccessful();
         config(['boilerplate.access.user.change_email' => true]);
         $oldLink = (new VerifyEmail)->toMail($user)->actionUrl;

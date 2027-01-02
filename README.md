@@ -10,6 +10,8 @@
 
 ## 升級與部署
 
+投稿、留言與回覆的 7 天資格、廣告待審開關、複核及版本查核見[發言資格與廣告待審](docs/posting-moderation.md)。
+
 PHP 版本與主機設定見 [PHP2Shell 防護與部署檢查](docs/security/php2shell.md)。從 Laravel 8 升級前，請先閱讀 [Laravel 13 與 Passport 13 升級說明](docs/security/laravel-passport-upgrade.md)，特別是金鑰、備份及資料轉換部分。
 
 ### MariaDB 10.6.x

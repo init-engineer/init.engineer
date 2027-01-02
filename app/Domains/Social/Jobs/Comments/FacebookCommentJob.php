@@ -191,28 +191,6 @@ class FacebookCommentJob implements ShouldQueue
             return false;
         }
 
-        $existing = $this->platformCards->card->comments()->withTrashed()
-            ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $row['id'])->first();
-        if ($existing) {
-            if ($existing->trashed() || $existing->reply !== $parent) {
-                return false;
-            }
-            if ($existing->content !== $row['message']) {
-                $existing->content = $row['message'];
-                $existing->save();
-            }
-        } else {
-            $service->store([
-                'card_id' => $this->platformCards->card_id,
-                'platform_id' => $this->platform->id,
-                'platform_card_id' => $this->platformCards->id,
-                'comment_id' => $row['id'],
-                'content' => $row['message'],
-                'reply' => $parent,
-                'created_at' => $row['created_time'] ?? now(),
-            ]);
-        }
-
-        return true;
+        return $service->import($this->platformCards, $row['id'], $row['message'], $row['created_time'] ?? now(), $parent);
     }
 }

@@ -15,6 +15,8 @@ final class ModerationGate
         'source_domain' => '惡意網域及其他風險', 'source_url' => '惡意目的網址', 'source_contact' => '惡意聯絡帳號',
         'rate_limit' => '短時間大量發言', 'duplicate' => '重複內容', 'repeat_link' => '重複導流',
         'repeat_contact' => '重複聯絡帳號', 'risk' => '其他風險',
+        'solicit_chat' => '商業招攬及聯絡導流', 'solicit_url' => '商業招攬及網址導流',
+        'solicit_text' => '利益誘導及私訊或留言招攬', 'repeat_reply' => '同篇多串重複招攬',
     ];
 
     public static function unrestricted(Builder $query): Builder

@@ -30,6 +30,8 @@ Route::group([
         'as' => 'cards.',
         'namespace' => 'Cards',
     ], function () {
+        Route::get('/eligibility', [PublishController::class, 'eligibility'])->middleware('auth')->name('eligibility');
+
         /**
          * 文章投稿
          */
@@ -38,7 +40,7 @@ Route::group([
             'as' => 'publish.',
             'middleware' => [
                 'auth',
-                EnsureVerifiedContributor::class,
+                EnsureVerifiedContributor::class.':contribution',
                 EnsureCanSpeak::class,
             ],
         ], function () {
@@ -82,7 +84,7 @@ Route::group([
                  * 進行留言
                  */
                 Route::post('/comments', [CommentsController::class, 'store'])->name('store')
-                    ->middleware([EnsureVerifiedContributor::class, EnsureCanSpeak::class]);
+                    ->middleware([EnsureVerifiedContributor::class.':contribution', EnsureCanSpeak::class]);
 
                 Route::post('/report', [ReportController::class, 'store'])->name('report');
                 Route::post('/comments/{comment}/report', [ReportController::class, 'store'])

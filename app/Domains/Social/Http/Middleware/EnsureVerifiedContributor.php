@@ -3,17 +3,22 @@
 namespace App\Domains\Social\Http\Middleware;
 
 use App\Domains\Auth\Models\User;
+use App\Domains\Social\Services\Posting\PostingEligibility;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureVerifiedContributor
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $purpose = null): Response
     {
         // Read the current account even when the session predates an address change.
         $user = User::query()->without(['roles', 'permissions'])->find($request->user()->getKey());
         if ($user?->canSubmitContent()) {
+            if ($purpose === 'contribution') {
+                PostingEligibility::ensure($user);
+            }
+
             return $next($request);
         }
 
