@@ -15,7 +15,7 @@ class RolesTable extends DataTable
     {
         return Role::with('permissions:id,name,description')
             ->withCount('users')
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term));
+            ->tap($this->applySearch(...));
     }
 
     protected function columns(): array

@@ -148,4 +148,16 @@ class Platform extends Model
     protected $attributes = [
         'config' => '{}',
     ];
+
+    /** MySQL may reorder JSON object keys. Keep types and values strict. */
+    public function deliveryConfig(): ?array
+    {
+        $config = $this->config;
+        if (!is_array($config)) {
+            return null;
+        }
+        ksort($config);
+
+        return $config;
+    }
 }

@@ -30,7 +30,9 @@ vendor/bin/phpunit
 
 前端使用 Vue 3、Chart.js 4、webpack 5 和 Livewire 3。發布時整批帶入 `public/js`、`public/css`、`public/fonts`、`public/mix-manifest.json` 及 Composer 發布的 `public/vendor/livewire`、`public/vendor/queue-monitor`。新版本目錄請勿沿用舊的 Laravel 快取、`public/hot` 或 Livewire 2 靜態檔。開發時可用 `npm run dev`、`npm run watch` 或 `npm run hot`。熱更新透過原網站輪詢建置檔案。
 
-投稿圖片產生器會讀取伺服器上的字型原檔。請依 [ImagesGenerator](../../app/Domains/Social/Services/Image/ImagesGenerator.php) 核對並保留既有的 `public/fonts/`，包括 `Auraka.ttf` 等投稿字型。這些檔案不會由 npm 建置自動提供。
+投稿圖片產生器會讀取伺服器上的字型原檔。請依 [ImagesGenerator](../../app/Domains/Social/Services/Image/ImagesGenerator.php) 核對並保留既有的 `public/fonts/`，包括 `Auraka.ttf` 等投稿字型。這些檔案不會由 npm 建置自動提供。請於建置完成、補入已授權字型後在每個產圖環境執行 `php deploy/check-card-assets.php`。非零結束碼表示 GD、字型或主題圖片不可用，請修復後再開放投稿。檢查能否載入未涵蓋所有字形，仍應以繁中樣稿抽驗。測試可用 `TEST_CARD_FONT` 指定有權使用的測試字型，勿隨程式散布。
+
+保留 public 磁碟的 `ads/banner`（包括已換版的素材）與 local 磁碟的 `private/cards`。確認 Web 與 worker 讀取同一份資料，並維持 public 磁碟與 `public/storage` 的連結。編修文字稿時保留原始 `picture`，現用圖由 `config.display_image` 指向私有衍生檔。回退應將文字與該設定一起還原至對應版本，避免舊程式忽略衍生圖造成圖文不同步。
 
 ## 資料轉換和切換
 

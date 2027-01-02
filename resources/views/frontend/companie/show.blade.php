@@ -5,7 +5,7 @@
 @section('meta_description', __('Companie Viewer - :name', ['name' => $companie->name]))
 
 @section('content')
-    <div class="container">
+    <div class="container text-break" style="min-width: 0">
         {{-- 頂端公司名稱、相關連結 --}}
         <div class="row pb-2">
             <div class="col-12 col-md-8 media">
@@ -16,7 +16,12 @@
             </div>
 
             <div class="col-12 col-md-4">
-
+                @if(auth()->check() && $companie->ownedBy(auth()->user()))
+                    @unless($companie->blockade)
+                        <a class="btn btn-dos" href="{{ route('frontend.companie.edit', $companie->uuid) }}">編輯公司</a>
+                    @endunless
+                    <a class="btn btn-dos" href="{{ route('frontend.companie.jobs.index', $companie->uuid) }}">管理職缺</a>
+                @endif
             </div>
         </div><!--row-->
 
@@ -55,7 +60,7 @@
                             @if(isset($companie->tax))
                                 <li>
                                     <i class="fas fa-building px-2" style="width: 40px;"></i>
-                                    統一編號 {{ $companie->capital }}
+                                    統一編號 {{ $companie->tax }}
                                 </li>
                             @endif
                         </ul>
@@ -69,7 +74,8 @@
             {{-- 公司介紹 --}}
             <div class="col-12 col-md-9">
                 @foreach($companie->content as $key => $value)
-                    <div class="card my-4" id="{{ $key }}">
+                    @continue(blank($value))
+                    <div class="card my-4">
                         <div class="card-header">
                             <h1 class="my-2" style="font-size: 32px;">{{ $key }}</h1>
                         </div>
@@ -105,11 +111,7 @@
                         <h1 class="my-2" style="font-size: 32px;">公司職缺</h1>
                     </div>
                     <div class="card-body">
-                        @if($companie->jobs()->count() !== 0)
-                            {{-- ... --}}
-                        @else
-                            <p>公司目前沒有任何工作。</p>
-                        @endif
+                        <p>公開刊登尚未開放。</p>
                     </div>
                 </div>
             </div>

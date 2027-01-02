@@ -26,9 +26,12 @@ while (!is_file($file.'.'.(1 - (int) $argv[2]))) {
     }
     usleep(10000);
 }
-$result = app(PostingGuard::class)->run($actor, PostingAttempt::post('並行投稿'), function () {
+$result = app(PostingGuard::class)->run($actor, PostingAttempt::post('並行投稿', style: ['theme' => $argv[3], 'font' => 'auraka']), function () {
     usleep(150000);
 
     return DB::table('writes')->insertGetId(['id' => null]);
 }, $argv[1]);
+if ($result->decision->conflict) {
+    exit('conflict');
+}
 echo $result->replayed ? 'replayed' : ($result->decision->rejected() ? 'limited' : 'created');

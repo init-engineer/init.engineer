@@ -33,7 +33,7 @@ class CompanieSelfTable extends DataTable
 
         return Companies::where('model_type', User::class)
             ->where('model_id', auth()->id())
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->where('name', 'like', '%'.$term.'%'));
+            ->when(($term = $this->getFilter('search')) !== '', fn ($query) => $query->where('name', 'like', '%'.$term.'%'));
     }
 
     protected function rowView(): string

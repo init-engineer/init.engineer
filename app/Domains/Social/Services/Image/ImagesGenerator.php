@@ -4,8 +4,10 @@ namespace App\Domains\Social\Services\Image;
 
 use App\Domains\Social\Models\Ads;
 use App\Domains\Social\Services\AdsService;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Class ImagesGenerator.
@@ -200,108 +202,104 @@ class ImagesGenerator extends ImagesContract
         return $this;
     }
 
-    /**
-     * 設定字型
-     *
-     * @param string $font
-     *
-     * @return ImagesGenerator
-     */
+    public const THEMES = [
+        'black-green',
+        'black-yellow',
+        'black-white',
+        'black-red',
+        'sweet-panda',
+        'blue-white',
+        'white-blue',
+        'laravel',
+        'soft-green',
+        'grey-pikachu',
+        'grey-eevee',
+        'pikachu-grey',
+        'eevee-grey',
+        'chinese-new-year',
+        'reverse-chinese-new-year',
+        'devotion',
+        'windows-10-error',
+        'windows-10-error-testing',
+        'pink',
+        'broken-think',
+        'furry-broken-think',
+    ];
+
+    public const FONTS = [
+        'auraka' => 'Auraka.ttf',
+        'kc24m' => 'kc24m.ttf',
+        'microsoft-jheng-hei' => 'microsoft_jheng_hei.ttf',
+        'mingliu' => 'PMingLiU-02.ttf',
+        'kaiu' => 'kaiu.ttf',
+        'fot-matissepro-eb' => 'FOT-MatissePro-EB.otf',
+        'taipei-sans-tc-beta-bold' => 'TaipeiSansTCBeta-Bold.ttf',
+        'cubic-11' => 'Cubic_11.ttf',
+        'huninn' => 'jf-openhuninn.ttf',
+        'glow-sans' => 'GlowSansTC-Normal-Medium.ttf',
+    ];
+
+    private ?\GdImage $banner = null;
+
     public function font(string $font): ImagesGenerator
     {
-        /**
-         * 先設定字型
-         */
         $this->font = $font;
-
-        /**
-         * 根據字型載入指定的字型檔
-         */
-        switch ($this->font) {
-            /** AURAKA 點陣宋字型 */
-            case 'auraka':
-                $this->fontPath = public_path('fonts/Auraka.ttf');
-                break;
-
-            /** 國喬點陣字型 */
-            case 'kc24m':
-                $this->fontPath = public_path('fonts/kc24m.ttf');
-                break;
-
-            /** 微軟正黑體 */
-            case 'microsoft-jheng-hei':
-                $this->fontPath = public_path('fonts/microsoft_jheng_hei.ttf');
-                break;
-
-            /** 新細明體 */
-            case 'mingliu':
-                $this->fontPath = public_path('fonts/PMingLiU-02.ttf');
-                break;
-
-            /** 標楷體 */
-            case 'kaiu':
-                $this->fontPath = public_path('fonts/kaiu.ttf');
-                break;
-
-            /** 極粗明朝體 */
-            case 'fot-matissepro-eb':
-                $this->fontPath = public_path('fonts/FOT-MatissePro-EB.otf');
-                break;
-
-            /** 台北黑體 */
-            case 'taipei-sans-tc-beta-bold':
-                $this->fontPath = public_path('fonts/TaipeiSansTCBeta-Bold.ttf');
-                break;
-
-            /** 俐方體 11 號 */
-            case 'cubic-11':
-                $this->fontPath = public_path('fonts/Cubic_11.ttf');
-                break;
-
-            /** 粉圓體 */
-            case 'huninn':
-                $this->fontPath = public_path('fonts/jf-openhuninn.ttf');
-                break;
-
-            /** 未來熒黑 */
-            case 'glow-sans':
-                $this->fontPath = public_path('fonts/GlowSansTC-Normal-Medium.ttf');
-                break;
-
-            /** 預設: AURAKA 點陣宋字型 */
-            default:
-                $this->fontPath = public_path('fonts/Auraka.ttf');
-                break;
-        }
+        $this->fontPath = public_path('fonts/'.(self::FONTS[$font] ?? ''));
 
         return $this;
     }
 
-    /**
-     * 建立圖片並回傳結果
-     *
-     * @return array
-     */
-    public function build(): array
+    public static function usableFont(string $path): bool
     {
-        /**
-         * 判斷最重要的內容、主題、字型是否已經賦予
-         */
-        if (
-            !isset($this->content) ||
-            !isset($this->theme) ||
-            !isset($this->font)
-        ) {
-            return [
-                'result' => false,
-            ];
+        return is_file($path) && is_readable($path) && function_exists('imagettfbbox')
+            && @imagettfbbox(24, 0, $path, '投稿') !== false;
+    }
+
+    /** Revisions must use the saved selection, even if the campaign has ended. */
+    public function build(?array $selection = null): array
+    {
+        if (!isset($this->content, $this->theme, $this->font)) {
+            throw new \LogicException('Incomplete card style.');
+        }
+        if (!self::usableFont($this->fontPath)) {
+            throw ValidationException::withMessages([
+                'config.font' => '所選字型暫時無法使用，請返回選擇其他字型，或稍後再試。',
+            ]);
         }
 
-        /**
-         * 隨機抽選廣告
-         */
-        $this->ads = $this->adsService->random();
+        $this->ads = $selection ?? $this->adsService->random();
+        $this->banner = null;
+        if ($this->ads['result']) {
+            $ad = $this->ads['data'] ?? [];
+            $type = $ad['type'] ?? null;
+            $needsBanner = in_array($type, [Ads::TYPE_ALL, Ads::TYPE_BANNER], true);
+            if ($needsBanner && is_array($ad['picture'] ?? null)) {
+                $this->banner = Banner::load($ad['picture']);
+            }
+            if (($needsBanner && !$this->banner)
+                || ($type !== Ads::TYPE_BANNER && blank($ad['content'] ?? null))
+                || (!$needsBanner && $type !== Ads::TYPE_CONTENT)) {
+                if ($selection !== null) {
+                    throw ValidationException::withMessages(['content' => '原廣告資料不完整，請先還原廣告素材再編輯。']);
+                }
+                Log::warning('Skipping unavailable card advertisement.', ['ad_id' => $ad['id'] ?? null]);
+                $this->ads['result'] = false;
+                $this->ads['data'] = null;
+                $this->banner = null;
+            }
+        }
 
+        try {
+            return $this->render();
+        } catch (\LengthException) {
+            throw ValidationException::withMessages(['content' => '圖卡過長，請減少換行後再送出。']);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['content' => '圖卡製作失敗，請確認主題素材與儲存空間後再試。']);
+        }
+    }
+
+    private function render(): array
+    {
         /**
          * 繪製畫布內容
          */
@@ -315,7 +313,7 @@ class ImagesGenerator extends ImagesContract
         /**
          * 如果有抽選到廣告，最後再繪製廣告
          */
-        if ($this->ads['result']) {
+        if ($this->banner) {
             $this->drawingAds();
         }
 
@@ -325,9 +323,14 @@ class ImagesGenerator extends ImagesContract
         $path = 'private/cards/images/'.Str::random(64).'.jpeg';
         ob_start();
         try {
-            if (!imagejpeg($this->canvasView) || !Storage::disk('local')->put($path, ob_get_contents())) {
+            $encoded = imagejpeg($this->canvasView);
+            $jpeg = ob_get_contents();
+            if (!$encoded || !str_ends_with($jpeg, "\xff\xd9") || !Storage::disk('local')->put($path, $jpeg)) {
                 throw new \RuntimeException('Unable to store card image.');
             }
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($path);
+            throw $exception;
         } finally {
             ob_end_clean();
         }
@@ -386,8 +389,13 @@ class ImagesGenerator extends ImagesContract
         /**
          * 如果有抽中廣告，那需要幫畫布增加高度來放置廣告
          */
-        if ($this->ads['result']) {
+        if ($this->banner) {
             $this->canvasViewHeight += 240;
+        }
+
+        // libjpeg cannot encode a dimension greater than JPEG_MAX_DIMENSION.
+        if ($this->canvasViewHeight > 65500) {
+            throw new \LengthException('Card exceeds JPEG height limit.');
         }
 
         /**
@@ -429,30 +437,30 @@ class ImagesGenerator extends ImagesContract
             /** 主題: Windows 10 錯誤畫面 */
             case 'windows-10-error':
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/qrcode.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 204 : imageSY($this->canvasView) - 444;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 204 : imageSY($this->canvasView) - 444;
                 imageCopy($this->canvasView, $overlayImage, 24, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
                 return;
 
             /** 主題: Windows 10 測試人員計畫 錯誤畫面 */
             case 'windows-10-error-testing':
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/qrcode.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 204 : imageSY($this->canvasView) - 444;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 204 : imageSY($this->canvasView) - 444;
                 imageCopy($this->canvasView, $overlayImage, 24, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
                 return;
 
             /** 主題: 支離滅裂な思考・発言 */
             case 'broken-think':
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_background.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 560 : imageSY($this->canvasView) - 800;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 560 : imageSY($this->canvasView) - 800;
                 imageCopy($this->canvasView, $overlayImage, 0, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
 
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_people.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 542 : imageSY($this->canvasView) - 782;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 542 : imageSY($this->canvasView) - 782;
                 imageCopy($this->canvasView, $overlayImage, 36, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
 
                 $square_width = $this->canvasViewWidth - 375;
                 $square_height = $this->canvasViewHeight - 250;
-                $square_height = ($this->ads['result'] === false) ? $square_height : $square_height - 240;
+                $square_height = (!$this->banner) ? $square_height : $square_height - 240;
                 $newimg = imageCreateTrueColor($square_width, $square_height);
                 $border = imageColorAllocate($newimg, 0, 0, 0);
                 $fill = imageColorAllocate($newimg, 255, 255, 255);
@@ -464,23 +472,23 @@ class ImagesGenerator extends ImagesContract
                 imageCopy($this->canvasView, $newimg, 350, $top, 0, 0, $square_width, $square_height);
 
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_background_arrow.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 372 : imageSY($this->canvasView) - 612;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 372 : imageSY($this->canvasView) - 612;
                 imageCopy($this->canvasView, $overlayImage, 315, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
                 return;
 
             /** 主題: 不獣控制な思考・発言 */
             case 'furry-broken-think':
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_background.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 560 : imageSY($this->canvasView) - 800;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 560 : imageSY($this->canvasView) - 800;
                 imageCopy($this->canvasView, $overlayImage, 0, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
 
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_wolf.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 502 : imageSY($this->canvasView) - 742;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 502 : imageSY($this->canvasView) - 742;
                 imageCopy($this->canvasView, $overlayImage, 12, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
 
                 $square_width = $this->canvasViewWidth - 375;
                 $square_height = $this->canvasViewHeight - 250;
-                $square_height = ($this->ads['result'] === false) ? $square_height : $square_height - 240;
+                $square_height = (!$this->banner) ? $square_height : $square_height - 240;
                 $newimg = imageCreateTrueColor($square_width, $square_height);
                 $border = imageColorAllocate($newimg, 0, 0, 0);
                 $fill = imageColorAllocate($newimg, 255, 255, 255);
@@ -492,7 +500,7 @@ class ImagesGenerator extends ImagesContract
                 imageCopy($this->canvasView, $newimg, 350, $top, 0, 0, $square_width, $square_height);
 
                 $overlayImage = imageCreateFromPng(public_path('img/frontend/cards/fragmented_background_arrow.png'));
-                $yPoint = ($this->ads['result'] === false) ? imageSY($this->canvasView) - 372 : imageSY($this->canvasView) - 612;
+                $yPoint = (!$this->banner) ? imageSY($this->canvasView) - 372 : imageSY($this->canvasView) - 612;
                 imageCopy($this->canvasView, $overlayImage, 315, $yPoint, 0, 0, imageSX($overlayImage), imageSY($overlayImage));
                 return;
         }
@@ -508,16 +516,16 @@ class ImagesGenerator extends ImagesContract
         switch ($this->theme) {
             /** 主題: Windows 10 錯誤畫面 */
             case 'windows-10-error':
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 400 : $this->canvasViewHeight - 160, $this->themeTextColor, $this->fontPath, '若要深入了解，您稍候可以線上搜尋此:');
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 360 : $this->canvasViewHeight - 120, $this->themeTextColor, $this->fontPath, sprintf('%s 0xINIT_ENGINEER', appName()));
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 280 : $this->canvasViewHeight -  40, $this->themeTextColor, $this->fontPath, sprintf('請訪問 %s', appUrl()));
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 400 : $this->canvasViewHeight - 160, $this->themeTextColor, $this->fontPath, '若要深入了解，您稍候可以線上搜尋此:');
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 360 : $this->canvasViewHeight - 120, $this->themeTextColor, $this->fontPath, sprintf('%s 0xINIT_ENGINEER', appName()));
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 280 : $this->canvasViewHeight -  40, $this->themeTextColor, $this->fontPath, sprintf('請訪問 %s', appUrl()));
                 return;
 
             /** 主題: Windows 10 測試人員計畫 錯誤畫面 */
             case 'windows-10-error-testing':
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 400 : $this->canvasViewHeight - 160, $this->themeTextColor, $this->fontPath, '若要深入了解，您稍候可以線上搜尋此:');
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 360 : $this->canvasViewHeight - 120, $this->themeTextColor, $this->fontPath, sprintf('%s 0xINIT_ENGINEER', appName()));
-                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->ads['result']) ? $this->canvasViewHeight - 280 : $this->canvasViewHeight -  40, $this->themeTextColor, $this->fontPath, sprintf('請訪問 %s', appUrl()));
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 400 : $this->canvasViewHeight - 160, $this->themeTextColor, $this->fontPath, '若要深入了解，您稍候可以線上搜尋此:');
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 360 : $this->canvasViewHeight - 120, $this->themeTextColor, $this->fontPath, sprintf('%s 0xINIT_ENGINEER', appName()));
+                imageTTFtext($this->canvasView, 26, $this->canvasAngle, 228, ($this->banner) ? $this->canvasViewHeight - 280 : $this->canvasViewHeight -  40, $this->themeTextColor, $this->fontPath, sprintf('請訪問 %s', appUrl()));
                 return;
 
             /** 主題: 支離滅裂な思考・発言 */
@@ -527,7 +535,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = $this->canvasViewWidth - ($fontWidth * 1.2) - $fontSize;
                 $yPoint     = $this->canvasViewHeight - $fontHeight - $fontSize;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding(appName(), 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
 
@@ -536,7 +544,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = 360;
                 $yPoint     = $this->canvasViewHeight - 160;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding('支離滅裂な', 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
 
@@ -545,7 +553,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = 360;
                 $yPoint     = $this->canvasViewHeight - 80;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding('思考・発言', 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
                 return;
@@ -557,7 +565,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = $this->canvasViewWidth - ($fontWidth * 1.2) - $fontSize;
                 $yPoint     = $this->canvasViewHeight - $fontHeight - $fontSize;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding(appName(), 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
 
@@ -566,7 +574,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = 360;
                 $yPoint     = $this->canvasViewHeight - 160;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding('不獣控制な', 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
 
@@ -575,7 +583,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = 360;
                 $yPoint     = $this->canvasViewHeight - 80;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding('思考・発言', 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
                 return;
@@ -587,7 +595,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = $this->canvasViewWidth - ($fontWidth * 1.2) - $fontSize;
                 $yPoint     = $this->canvasViewHeight - $fontHeight - $fontSize;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding(appName(), 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
                 return;
@@ -619,7 +627,7 @@ class ImagesGenerator extends ImagesContract
                 $fontHeight = imageFontHeight($fontSize);
                 $xPoint     = $fontSize;
                 $yPoint     = $this->canvasViewHeight - $fontHeight - $fontSize;
-                $yPoint     = ($this->ads['result']) ? $yPoint - 240 : $yPoint;
+                $yPoint     = ($this->banner) ? $yPoint - 240 : $yPoint;
                 $content    = mb_convert_encoding(sprintf('發文傳送門 %s', appUrl()), 'UTF-8', 'auto');
                 imageTTFtext($this->canvasView, $fontSize, $this->canvasAngle, $xPoint, $yPoint, $this->themeTextColor, $this->fontPath, $content);
                 return;
@@ -703,7 +711,7 @@ class ImagesGenerator extends ImagesContract
             /**
              * 建立透明圖層背景
              */
-            $adsImage = imageCreateFromPng(public_path($this->ads['data']['picture']['local']));
+            $adsImage = $this->banner;
             $adsCanvas = imageCreateTrueColor(imageSX($adsImage), imageSY($adsImage));
             $transColour = imageColorAllocateAlpha($adsCanvas, 0, 0, 0, 127);
             imageFill($adsCanvas, 0, 0, $transColour);
@@ -712,7 +720,7 @@ class ImagesGenerator extends ImagesContract
             /**
              * 渲染黑白廣告。
              */
-            if ($this->ads['data']['render']) {
+            if ($this->ads['data']['render'] ?? false) {
                 /**
                  * 取得背景 RGB Hex 資訊。
                  */

@@ -3,8 +3,9 @@
 use App\Domains\Companie\Http\Controllers\Frontend\CompanieController;
 use App\Domains\Companie\Http\Controllers\Frontend\DeactivatedCompanieController;
 use App\Domains\Companie\Http\Controllers\Frontend\JobsController;
-use App\Domains\Companie\Models\CompanieJobs;
 use App\Domains\Companie\Models\Companies;
+use App\Domains\Social\Http\Middleware\EnsureCanSpeak;
+use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
 use Tabuna\Breadcrumbs\Trail;
 
 /*
@@ -40,8 +41,12 @@ Route::group([
                 ->name('edit')
                 ->breadcrumbs(function (Trail $trail, Companies $companie) {
                     $trail->parent('frontend.companie.show', $companie)
-                        ->push(__('Edit'), route('frontend.companie.edit', $companie));
+                        ->push(__('Edit'), route('frontend.companie.edit', $companie->uuid));
                 });
+
+            Route::patch('/', [CompanieController::class, 'update'])
+                ->middleware([EnsureVerifiedContributor::class, EnsureCanSpeak::class])
+                ->name('update');
 
             Route::patch('mark/{status}', [DeactivatedCompanieController::class, 'update'])
                 ->name('mark')
@@ -58,32 +63,15 @@ Route::group([
                     ->name('index')
                     ->breadcrumbs(function (Trail $trail, Companies $companie) {
                         $trail->parent('frontend.companie.show', $companie)
-                            ->push(__('Companie Jobs'), route('frontend.companie.jobs.index', $companie));
+                            ->push(__('Companie Jobs'), route('frontend.companie.jobs.index', $companie->uuid));
                     });
 
                 Route::get('/create', [JobsController::class, 'create'])
                     ->name('create')
                     ->breadcrumbs(function (Trail $trail, Companies $companie) {
                         $trail->parent('frontend.companie.jobs.index', $companie)
-                            ->push(__('Companie Jobs Create'), route('frontend.companie.jobs.create', $companie));
+                            ->push(__('Companie Jobs Create'), route('frontend.companie.jobs.create', $companie->uuid));
                     });
-
-                Route::group([
-                    'prefix' => '{job}',
-                ], function () {
-                    Route::get('edit', [JobsController::class, 'edit'])
-                        ->name('edit')
-                        ->breadcrumbs(function (Trail $trail, Companies $companie, CompanieJobs $job) {
-                            $trail->parent('frontend.jobs.show', $job)
-                                ->push(__('Edit'), route('frontend.companie.jobs.edit', $companie, $job));
-                        });
-
-                    // Route::patch('mark/{status}', [DeactivatedJobController::class, 'update'])
-                    //     ->name('mark')
-                    //     ->where(['status' => '[0,1]']);
-
-                    Route::delete('/', [JobsController::class, 'destroy'])->name('destroy');
-                });
             });
         });
     });
@@ -95,7 +83,7 @@ Route::group([
             ->name('show')
             ->breadcrumbs(function (Trail $trail, Companies $companie) {
                 $trail->parent('frontend.index')
-                    ->push($companie->name, route('frontend.companie.show', $companie));
+                    ->push($companie->name, route('frontend.companie.show', $companie->uuid));
             });
     });
 });

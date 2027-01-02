@@ -11,11 +11,12 @@
 
 <td>
     {{-- 投稿縮圖 --}}
-    <img class="rounded mx-0 d-block w-100 thumb gallery-slideshow"
-        style="min-width: 128px;"
+    <gallery-slideshow
+        wire:ignore
+        image-class="rounded mx-0 d-block w-100 thumb"
+        image-style="min-width: 128px;"
         height="128"
-        src="{{ $row->getPicture() }}"
-        alt="{{ Str::limit($row->content, 32, '...') }}">
+        src="{{ $row->getPicture() }}"></gallery-slideshow>
 </td>
 
 <td style="width: 480px; min-width: 480px;">

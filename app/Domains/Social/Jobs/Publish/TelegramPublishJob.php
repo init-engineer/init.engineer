@@ -108,7 +108,7 @@ class TelegramPublishJob implements ShouldQueue, ShouldBeUnique
         if (!$this->ready(claim: true)) {
             return;
         }
-        $response = Http::attach(
+        $response = Http::withoutRedirecting()->attach(
             'photo',
             Storage::disk('local')->get($path),
             basename($path),
@@ -125,15 +125,9 @@ class TelegramPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $response->status());
 
-        /**
-         * 檢查 API 回應是否成功
-         */
         $responseData = $response->json();
-        if (!$response->successful() || !isset($responseData['result']['message_id'])) {
-            activity('social cards - telegram publish error')
-                ->performedOn($this->cards)
-                ->log('Telegram API response failed or missing message_id');
 
+        if (!$this->accepted($response, 'result.message_id')) {
             return;
         }
 
@@ -151,6 +145,8 @@ class TelegramPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

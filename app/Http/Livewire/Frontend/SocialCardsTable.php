@@ -30,7 +30,7 @@ class SocialCardsTable extends DataTable
     {
         return Cards::active(true)
             ->blockade(false)
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term));
+            ->tap($this->applySearch(...));
     }
 
     protected function rowView(): string

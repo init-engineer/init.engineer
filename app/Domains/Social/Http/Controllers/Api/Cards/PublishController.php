@@ -39,7 +39,8 @@ class PublishController extends Controller
     {
         $data = $request->validated();
         $attempt = PostingAttempt::post($data['content'],
-            $upload ? hash_file('sha256', $data['picture']->getRealPath()) : null);
+            $upload ? hash_file('sha256', $data['picture']->getRealPath()) : null,
+            style: $upload ? null : $data['config']);
         $path = null;
         try {
             $result = $this->contribution->write($request, $attempt, function ($user) use ($data, $upload, &$path) {
@@ -58,7 +59,7 @@ class PublishController extends Controller
                     'picture' => ['local' => $path], 'ip_address' => null, 'user_agent' => null,
                 ]);
                 if ($config['ads']['result'] ?? false) {
-                    app(AdsService::class)->deploy(Ads::findOrFail($config['ads']['data']['id']), $card);
+                    app(AdsService::class)->deploy(Ads::lockForUpdate()->findOrFail($config['ads']['data']['id']), $card);
                 }
 
                 return $card;

@@ -75,6 +75,34 @@
             </x-slot>
 
             <x-slot name="body">
+                <h5>外送狀態</h5>
+                <ul class="pl-3">
+                    @forelse ($deliveries as $delivery)
+                        <li>
+                            平台 #{{ $delivery['platform'] }} ·
+                            @if ($delivery['status'] === 'sent')
+                                已送達
+                            @elseif ($delivery['status'] === 'rejected')
+                                送出失敗
+                                @if ($delivery['retry'])
+                                    （最快於 {{ $delivery['retry'] }} 臺灣時間重試，須符合發布條件）
+                                @else
+                                    （已停止重試）
+                                @endif
+                            @else
+                                送出中或結果未知，待核對，禁止重送
+                            @endif
+                            @if ($delivery['http'])
+                                · HTTP {{ $delivery['http'] }}
+                            @endif
+                            @if ($delivery['attempts'])
+                                · 已嘗試 {{ $delivery['attempts'] }} 次
+                            @endif
+                        </li>
+                    @empty
+                        <li>尚無外送紀錄，排程中的工作可能尚未執行。</li>
+                    @endforelse
+                </ul>
                 <livewire:backend.social-platform-table :cards="$cards->id" />
             </x-slot>
         </x-backend.card>

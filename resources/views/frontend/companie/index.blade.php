@@ -48,7 +48,7 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                     <h1>教學引導</h1>
-                    <p class="lead">我們提供基本的職缺刊登服務，這項服務的流程如下：</p>
+                    <p class="lead">您可以管理公司資訊並儲存職缺草稿。公開刊登尚未開放。</p>
 
                     <div class="col-md-12" id="flowchart">
                         <div class="row">

@@ -85,7 +85,7 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
         /**
          * 開始執行通知
          */
-        $client = Http::withMiddleware($middleware)
+        $client = Http::withoutRedirecting()->withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://www.plurk.com',
                 'auth' => 'oauth',
@@ -112,6 +112,9 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
         activity('social cards - plurk publish - picture')
             ->performedOn($this->cards)
             ->log('HTTP ' . $pictureResponse->status());
+        if (!$this->accepted($pictureResponse, 'full', preparation: true)) {
+            return;
+        }
 
         /**
          * 整理文章通知的內容
@@ -142,6 +145,10 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $plurkResponse->status());
 
+        if (!$this->accepted($plurkResponse, 'plurk_id')) {
+            return;
+        }
+
         /**
          * 建立 PlatformCards 紀錄
          */
@@ -155,6 +162,8 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

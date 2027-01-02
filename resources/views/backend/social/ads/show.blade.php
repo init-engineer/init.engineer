@@ -14,18 +14,20 @@
 
         <x-slot name="body">
             <table class="table table-hover">
-                <tr>
-                    <th>@lang('Ads Banner')</th>
-                    <td><img src="{{ $ads->getPicture() }}" class="img-fluid rounded" style="max-width: 100%;" alt="{{ old('name') ?? $ads->name }}" /></td>
-                </tr>
+                @if ($ads->type !== $ads::TYPE_CONTENT)
+                    <tr>
+                        <th>@lang('Ads Banner')</th>
+                        <td><img src="{{ $ads->getPicture() }}" class="img-fluid rounded" style="max-width: 100%;" alt="{{ old('name') ?? $ads->name }}" /></td>
+                    </tr>
+                @endif
 
                 <tr>
                     <th>@lang('Author')</th>
                     <td>
-                        <a href="{{ route('admin.auth.user.show', ['user' => $ads->model]) }}">
-                            <img src="{{ $ads->model->avatar }}" class="img-fluid rounded user-profile-image">
-                            <div class="m-2" style="display: inline; position: absolute;">
-                                <strong style="font-weight: 600; font-size: 24px; color: #597a96; display: inherit;">{{ $ads->model->name }}</strong>
+                        <a class="d-flex align-items-center text-break" href="{{ route('admin.auth.user.show', ['user' => $ads->model]) }}">
+                            <img src="{{ $ads->model->avatar }}" class="rounded user-profile-image" width="48" height="48" alt="">
+                            <div class="m-2" style="min-width: 0;">
+                                <strong style="font-weight: 600; font-size: 24px; color: #597a96; display: block;">{{ $ads->model->name }}</strong>
                                 <span style="font-size: 16px; font-weight: 400; color: #aab8c2;">{{ $ads->model->email }}</span>
                             </div>
                         </a>
@@ -53,14 +55,14 @@
 
                 <tr>
                     <th>@lang('Probability')</th>
-                    <td><strong style="font-weight: 600; font-size: 24px; color: #597a96; display: inherit;">{{ number_format($ads->probability / 100, 2) }}%</strong></td>
+                    <td><strong style="font-weight: 600; font-size: 24px; color: #597a96; display: block;">{{ number_format($ads->probability / 100, 2) }}%</strong></td>
                 </tr>
 
                 <tr>
                     <th>@lang('Starts At')</th>
                     <td>
                         <div style="position: inherit;">
-                            <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: inherit;">{{ $ads->starts_at->toDateString() }}</strong>
+                            <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: block;">{{ $ads->starts_at->toDateString() }}</strong>
                             <span style="font-size: 12px; font-weight: 400; color: #aab8c2;">{{ $ads->starts_at->diffForHumans() }}</span>
                         </div>
                     </td>
@@ -70,7 +72,7 @@
                     <th>@lang('Ends At')</th>
                     <td>
                         <div style="position: inherit;">
-                            <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: inherit;">{{ $ads->ends_at->toDateString() }}</strong>
+                            <strong style="font-weight: 600; font-size: 16px; color: #597a96; display: block;">{{ $ads->ends_at->toDateString() }}</strong>
                             <span style="font-size: 12px; font-weight: 400; color: #aab8c2;">{{ $ads->ends_at->diffForHumans() }}</span>
                         </div>
                     </td>

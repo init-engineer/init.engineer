@@ -5,6 +5,7 @@ namespace App\Domains\Social\Services;
 use App\Domains\Auth\Models\User;
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
+use App\Domains\Social\Services\Image\ImagesGenerator;
 use App\Domains\Social\Services\Moderation\ModerationGate;
 use App\Exceptions\GeneralException;
 use App\Services\BaseService;
@@ -12,6 +13,8 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Class CardsService.
@@ -128,23 +131,61 @@ class CardsService extends BaseService
      */
     public function update(Cards $cards, array $data = []): Cards
     {
-        DB::beginTransaction();
-
-        try {
-            $cards->update([
-                'content' => $data['content'],
-            ]);
-        } catch (Exception $e) {
-            DB::rollBack();
-
+        // Contribution already holds the author and card locks through moderation and receipt creation.
+        if ($cards->content === $data['content']) {
+            return $cards;
+        }
+        $revision = $this->revision($cards, $data['content']);
+        if ($revision !== null) {
+            DB::afterRollBack(fn () => Storage::disk('local')->delete($revision));
+            $cards->config = array_replace($cards->config, ['display_image' => $revision]);
+        }
+        $cards->content = $data['content'];
+        if (!$cards->save()) {
             throw new GeneralException(__('There was a problem updating this cards. Please try again.'));
         }
 
-        // event(new CardsUpdated($cards));
-
-        DB::commit();
-
         return $cards;
+    }
+
+    private function revision(Cards $card, string $content): ?string
+    {
+        $config = $card->config;
+        $local = $card->picture['local'] ?? '';
+        $type = $config['type'] ?? null;
+        $otherSource = !empty($card->picture['storage']) || !empty($card->picture['imgur']);
+        // Placeholder and text-only rows have no article image to refresh.
+        if (!$otherSource && !isset($config['display_image'])
+            && ($local === 'img/default/800x600.png' || ($local === '' && $type !== 'article'))) {
+            return null;
+        }
+        if (is_string($local) && $type === 'picture' && !preg_match('~^(private|storage)/cards/images/~', $local)) {
+            return null;
+        }
+        if ($type !== 'article' || !is_string($local) || $otherSource
+            || !preg_match('~^(private|storage)/cards/images/[\w-]+\.jpe?g$~D', $local)
+            || !in_array($config['theme'] ?? null, ImagesGenerator::THEMES, true)
+            || !in_array($config['font'] ?? null, array_keys(ImagesGenerator::FONTS), true)
+            || !is_bool($config['ads']['result'] ?? null)) {
+            throw ValidationException::withMessages([
+                'content' => '無法確認原圖來源或樣式。請先核對並還原原稿的圖片、主題、字型及廣告設定，再儲存修改。',
+            ]);
+        }
+
+        try {
+            $image = app(ImagesGenerator::class)->content($content)
+                ->theme($config['theme'])->font($config['font'])->build($config['ads']);
+            if (($image['result'] ?? false) && isset($image['picture']) && Storage::disk('local')->exists($image['picture'])) {
+                return $image['picture'];
+            }
+        } catch (ValidationException $error) {
+            throw ValidationException::withMessages(['content' => isset($error->errors()['config.font'])
+                ? '原字型無法使用，請先恢復字型後再編輯。' : $error->getMessage()]);
+        } catch (\Throwable) {
+            // Storage and renderer exceptions can contain local paths.
+        }
+
+        throw ValidationException::withMessages(['content' => '圖卡更新失敗，請確認原稿素材及儲存空間後再試。']);
     }
 
     /**

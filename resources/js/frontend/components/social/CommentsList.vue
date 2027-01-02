@@ -1,6 +1,8 @@
 <template>
   <div>
-    <div class="media" v-for="(comment, index) in comments" v-bind:key="index">
+    <CommentsReply v-if="name !== undefined" :cid="cid" :name="name" :picture="picture"
+      @published="addComment" />
+    <div class="media" v-for="comment in comments" :key="comment.id">
       <img
         class="rounded mr-2"
         style="width: 48px; height: 48px"
@@ -14,10 +16,12 @@
         </div>
         <UserText :text="comment.content" />
         <ReportButton v-if="canReport" :cid="cid" :comment="comment.id" label="留言" />
+        <CommentsReply v-if="name !== undefined && comment.can_reply" :cid="cid" :name="name"
+          :picture="picture" :parent-id="comment.id" @published="addReply(comment, $event)" />
         <div
           class="media mt-2"
-          v-for="(reply, rindex) in comment.replys"
-          v-bind:key="rindex"
+          v-for="reply in comment.replys"
+          :key="reply.id"
         >
           <img
             class="rounded mr-2"
@@ -67,14 +71,17 @@
 </template>
 
 <script>
+import CommentsReply from "./CommentsReply.vue";
 import ReportButton from "./ReportButton.vue";
 import UserText from "./UserText.vue";
 
 export default {
   name: "CommentsList",
-  components: { ReportButton, UserText },
+  components: { CommentsReply, ReportButton, UserText },
   props: {
     canReport: Boolean,
+    name: String,
+    picture: String,
     cid: {
       type: Number,
       required: true,
@@ -94,6 +101,14 @@ export default {
     this.nextPage();
   },
   methods: {
+    addComment(comment) {
+      if (!this.comments.some(item => item.id === comment.id)) {
+        this.comments.unshift({ ...comment, replys: [], can_reply: true });
+      }
+    },
+    addReply(comment, reply) {
+      if (!comment.replys.some(item => item.id === reply.id)) comment.replys.push(reply);
+    },
     nextPage() {
       this.nextLoading = true;
       let self = this;
@@ -106,7 +121,8 @@ export default {
         .then(function (response) {
           self.meta.current_page = response.data.meta.current_page;
           self.meta.last_page = response.data.meta.last_page;
-          self.comments = self.comments.concat(response.data.data);
+          const seen = new Set(self.comments.map(item => item.id));
+          self.comments.push(...response.data.data.filter(item => !seen.has(item.id)));
           self.nextLoading = false;
         })
         .catch(function (error) {

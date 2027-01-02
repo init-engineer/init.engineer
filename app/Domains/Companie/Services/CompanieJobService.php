@@ -57,38 +57,7 @@ class CompanieJobService extends BaseService
      */
     public function store(array $data = []): CompanieJobs
     {
-        DB::beginTransaction();
-
-        try {
-            $companieJob = $this->createCompanieJob([
-                'model_id' => $data['model_id'],
-                'content' => $data['content'],
-                'config' => $data['config'],
-                'picture' => $data['picture'],
-                'model_type',
-                'model_id',
-                'companie_id',
-                'name',
-                'type',
-                'content',
-                'pay',
-                'active',
-                'blockade',
-                'blockade_by',
-                'blockade_remarks',
-                'blockade_at',
-            ]);
-        } catch (Exception $e) {
-            DB::rollBack();
-
-            throw new GeneralException(__('There was a problem creating this job. Please try again.'));
-        }
-
-        // event(new CompanieJobCreated($companieJob));
-
-        DB::commit();
-
-        return $companieJob;
+        return DB::transaction(fn () => $this->createCompanieJob($data));
     }
 
     /**
@@ -230,17 +199,22 @@ class CompanieJobService extends BaseService
      */
     protected function createCompanieJob(array $data = []): CompanieJobs
     {
-        return $this->model::create([
+        $job = $this->model::create([
             'model_type' => User::class,
             'model_id' => $data['model_id'],
             'companie_id' => $data['companie_id'],
             'name' => $data['name'],
             'type' => $data['type'],
             'content' => $data['content'],
-            'pay' => $this->createPay($data['pay']),
-            'active' => $data['active'] ?? false,
+            'pay' => $this->createPay($data['pay'] ?? []),
+            'publish' => false,
             'blockade' => $data['blockade'] ?? false,
         ]);
+        if (!$job->exists) {
+            throw new \RuntimeException('Job could not be created.');
+        }
+
+        return $job;
     }
 
     /**
@@ -252,13 +226,13 @@ class CompanieJobService extends BaseService
     {
         return [
             // 支薪方式
-            'type' => $data['type'],
+            'type' => $data['type'] ?? null,
             // 薪資範圍
             'amount' => [
                 // 薪水最低
-                'min' => $data['amount']['min'],
+                'min' => $data['amount']['min'] ?? null,
                 // 薪水最高
-                'max' => $data['amount']['max'],
+                'max' => $data['amount']['max'] ?? null,
             ],
         ];
     }

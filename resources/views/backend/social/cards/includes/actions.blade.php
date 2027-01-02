@@ -44,6 +44,7 @@
             <div class="dropdown-menu" aria-labelledby="moreMenuLink">
                 <x-utils.form-button
                     :action="route('admin.social.cards.platform', [$cards])"
+                    form-class="d-block"
                     method="patch"
                     name="confirm-item"
                     button-class="dropdown-item"
@@ -53,6 +54,7 @@
 
                 <x-utils.form-button
                     :action="route('admin.social.cards.notification', [$cards])"
+                    form-class="d-block"
                     method="patch"
                     name="confirm-item"
                     button-class="dropdown-item"

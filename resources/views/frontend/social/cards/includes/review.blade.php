@@ -11,14 +11,13 @@
 
 <td>
     {{-- 投稿縮圖 --}}
-    <img class="rounded mx-0 d-block w-100 thumb gallery-slideshow"
-        style="min-width: 128px;"
-        height="128"
-        src="{{ $row->getPicture() }}"
-        alt="{{ Str::limit($row->content, 32, '...') }}">
+    <gallery-slideshow wire:ignore src="{{ $row->getPicture() }}"
+        image-class="rounded mx-0 d-block w-100 thumb"
+        image-style="min-width: 128px; object-fit: contain"
+        width="128" height="128"></gallery-slideshow>
 </td>
 
-<td style="width: 480px; min-width: 480px;">
+<td class="review-content">
     {{-- 文章內容 --}}
     <a href="{{ route('frontend.social.cards.show', ['id' => $row->id]) }}">
         <p class="mb-0">{{ Str::limit($row->content, 300, '...') }}</p>
@@ -27,15 +26,12 @@
 
 <td style="width: 160px; min-width: 160px;">
     {{-- 投票 Vue 元件 --}}
-    @if ($logged_in_user->isAdmin())
-    <admin-review-button
-        wire:ignore cid="{{ $row->id }}">
-    </admin-review-button>
-    @else
-    <review-button
-        wire:ignore cid="{{ $row->id }}">
-    </review-button>
-    @endif
+    <review-button wire:ignore cid="{{ $row->id }}"
+        @if ($row->my_point !== null) point="{{ $row->my_point > 0 ? 1 : -1 }}" @endif
+        @if ($row->my_point !== null || $logged_in_user->isAdmin())
+            yes="{{ $row->yes_count }}" no="{{ $row->no_count }}"
+        @endif
+    ></review-button>
 </td>
 
 <td class="cell-datetime">

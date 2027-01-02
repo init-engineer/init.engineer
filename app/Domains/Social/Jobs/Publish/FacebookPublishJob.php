@@ -91,7 +91,10 @@ class FacebookPublishJob implements ShouldQueue, ShouldBeUnique
                 $userId,
                 $this->platform->config['access_token'],
             );
-            $response = Http::get($url);
+            $response = Http::withoutRedirecting()->get($url);
+            if (!$this->accepted($response, 'access_token', preparation: true)) {
+                return;
+            }
             $accessToken = $response->json()['access_token'];
 
             /**
@@ -111,7 +114,7 @@ class FacebookPublishJob implements ShouldQueue, ShouldBeUnique
         if (!$this->ready(claim: true)) {
             return;
         }
-        $response = Http::post($url, [
+        $response = Http::withoutRedirecting()->post($url, [
             'url' => $this->cards->getPicture(),
             'access_token' => $accessToken,
             'message' => $message,
@@ -123,6 +126,10 @@ class FacebookPublishJob implements ShouldQueue, ShouldBeUnique
         activity('social cards - facebook publish')
             ->performedOn($this->cards)
             ->log('HTTP ' . $response->status());
+
+        if (!$this->accepted($response, 'post_id')) {
+            return;
+        }
 
         /**
          * 建立 PlatformCards 紀錄
@@ -139,6 +146,8 @@ class FacebookPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

@@ -14,7 +14,7 @@ class PostingGuardConcurrencyTest extends TestCase
 {
     public static function races(): array
     {
-        return ['same operation' => [true, 'replayed'], 'last slot' => [false, 'limited']];
+        return ['same operation' => [true, 'replayed'], 'changed style' => [true, 'conflict'], 'last slot' => [false, 'limited']];
     }
 
     #[DataProvider('races')]
@@ -44,7 +44,8 @@ class PostingGuardConcurrencyTest extends TestCase
             ];
             $first = (string) Str::uuid();
             foreach ([$first, $sameKey ? $first : (string) Str::uuid()] as $index => $key) {
-                $process = new Process([PHP_BINARY, 'tests/Fixtures/posting-worker.php', $key, (string) $index], base_path(), $env);
+                $process = new Process([PHP_BINARY, 'tests/Fixtures/posting-worker.php', $key, (string) $index,
+                    $other === 'conflict' && $index ? 'black-yellow' : 'black-green'], base_path(), $env);
                 $process->setTimeout(20)->start();
                 $processes[] = $process;
             }

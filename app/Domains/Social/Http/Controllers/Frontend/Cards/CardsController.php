@@ -50,7 +50,7 @@ class CardsController extends Controller
     {
         // Never serve files by request path. Re-read the current, unrestricted row on every fetch.
         $card = Cards::publish()->find($id);
-        $path = $card?->picture['local'] ?? '';
+        $path = $card?->displayImagePath() ?? '';
         abort_unless(preg_match('~^private/cards/(custom|images)/[a-zA-Z0-9]+\.(png|jpe?g|gif)$~D', $path)
             && basename($path) === $file && Storage::disk('local')->exists($path), 404);
 

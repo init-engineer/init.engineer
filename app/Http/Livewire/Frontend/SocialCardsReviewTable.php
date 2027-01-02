@@ -3,6 +3,7 @@
 namespace App\Http\Livewire\Frontend;
 
 use App\Domains\Social\Models\Cards;
+use App\Domains\Social\Models\Reviews;
 use Carbon\Carbon;
 use App\Http\Livewire\DataTable;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,10 +30,18 @@ class SocialCardsReviewTable extends DataTable
 
     protected function query(): Builder
     {
+        // Hydrate the page together. A status request per row exhausts the shared API limit.
         return Cards::whereDate('created_at', '>=', Carbon::now()->subDays(14))
+            ->addSelect(['my_point' => Reviews::select('point')
+                ->whereColumn('card_id', 'social_cards.id')
+                ->where('model_id', auth()->id())->limit(1)])
+            ->withCount([
+                'reviews as yes_count' => fn ($query) => $query->where('point', '>', 0),
+                'reviews as no_count' => fn ($query) => $query->where('point', '<', 0),
+            ])
             ->active(false)
             ->blockade(false)
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term));
+            ->tap($this->applySearch(...));
     }
 
     protected function rowView(): string

@@ -1,9 +1,12 @@
 <template>
   <div>
-    <!-- 主要留言元件 -->
-    <div class="content py-2">
+    <button v-if="parentId" type="button" class="btn btn-sm reply-toggle mb-2"
+      :aria-expanded="expanded" :disabled="status === 'submit'" @click="toggle">
+      {{ expanded ? "收合回覆" : "回覆留言" }}
+    </button>
+    <div v-if="!parentId || expanded" class="content py-2">
       <div class="inputGroup">
-        <img
+        <img v-if="!parentId"
           :src="picture"
           class="rounded mx-auto text-left"
           style="height: 64px"
@@ -12,6 +15,8 @@
           <p class="mb-0 ml-2">{{ name }} 留下您的回覆：</p>
         </div>
         <textarea
+          ref="editor"
+          :aria-label="parentId ? '回覆留言' : '留言'"
           class="form-control cards-editor mt-2"
           rows="3"
           minlength="6"
@@ -28,7 +33,7 @@
           :disabled="comments.trim().length < 6 || status === 'submit' || retryAfter > 0"
         >
           <div v-if="retryAfter">{{ retryAfter }} 秒後可重試</div>
-          <div v-else-if="status === 'wait'">送出</div>
+          <div v-else-if="status === 'wait'">{{ parentId ? "送出回覆" : "送出" }}</div>
           <div v-else>
             <span
               class="spinner-border spinner-border-sm"
@@ -40,22 +45,6 @@
         </button>
       </div>
     </div>
-
-    <div class="media" v-for="c in comment" :key="c.id">
-      <img
-        class="rounded mr-2"
-        style="width: 48px; height: 48px"
-        :src="c.user_avatar"
-        :alt="c.user_name"
-      />
-      <div class="media-body">
-        <div style="display: flow-root">
-          <h5 class="float-left mt-0">{{ c.user_name }}</h5>
-          <p class="float-right mt-0">{{ c.created_at }}</p>
-        </div>
-        <UserText :text="c.content" />
-      </div>
-    </div>
   </div>
 </template>
 
@@ -63,12 +52,12 @@
 import { promptForVerification } from "./verification";
 import { postWithChallenge } from "../../riskChallenge.js";
 import { showSubmissionError, stopCountdown } from "../../submission.js";
-import UserText from "./UserText.vue";
 
 export default {
   name: "CommentsReply",
-  components: { UserText },
+  emits: ["published"],
   props: {
+    parentId: Number,
     cid: {
       type: Number,
       required: true,
@@ -85,7 +74,7 @@ export default {
   data() {
     return {
       comments: "",
-      comment: [],
+      expanded: false,
       status: "wait",
       retryAfter: 0,
     };
@@ -94,14 +83,23 @@ export default {
     stopCountdown(this);
   },
   methods: {
+    toggle() {
+      this.expanded = !this.expanded;
+      if (this.expanded) this.$nextTick(() => this.$refs.editor?.focus());
+    },
     async submit() {
       if (this.status !== "wait" || this.retryAfter) return;
       const comments = this.comments;
       this.status = "submit";
       try {
-        const response = await postWithChallenge(this, `/api/social/cards/${this.cid}/comments`, { comments });
+        const body = { comments };
+        if (this.parentId) body.parent_id = this.parentId;
+        const response = await postWithChallenge(this, `/api/social/cards/${this.cid}/comments`, body);
         if (!response) return;
-        if (this.comments === comments) this.comments = "";
+        if (this.comments === comments) {
+          this.comments = "";
+          this.expanded = false;
+        }
         if (response.status === 202) {
           Swal.fire({
             icon: "info",
@@ -109,11 +107,15 @@ export default {
             text: "已送交人工複核，通過前不會公開。",
             confirmButtonText: "知道了",
           });
-        } else if (!this.comment.some(item => item.id === response.data.data.id)) {
-          this.comment.unshift(response.data.data);
+        } else {
+          this.$emit("published", response.data.data);
         }
       } catch (error) {
-        if (!promptForVerification(error)) showSubmissionError(this, error);
+        if (this.parentId && error.response?.status === 404) {
+          Swal.fire("無法回覆", "原留言已無法回覆，請先保存文字再重新載入。", "warning");
+        } else if (!promptForVerification(error)) {
+          showSubmissionError(this, error);
+        }
       } finally {
         this.status = "wait";
       }
@@ -123,8 +125,11 @@ export default {
 </script>
 
 <style scoped>
-.media-body {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.reply-toggle {
+  color: inherit;
+  border-color: currentColor;
+}
+.reply-toggle:hover, .reply-toggle:focus {
+  text-decoration: underline;
 }
 </style>

@@ -30,7 +30,7 @@ class AnnouncementTable extends DataTable
         }
 
         return $query
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('area', $type))
             ->when($this->getFilter('enabled'), fn ($query, $active) => $query->where('enabled', $active === 'yes'));
     }

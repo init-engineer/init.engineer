@@ -68,7 +68,7 @@ class DiscordPublishJob implements ShouldQueue, ShouldBeUnique
         if (!$this->ready(claim: true)) {
             return;
         }
-        $response = Http::post($url . '?wait=1', [
+        $response = Http::withoutRedirecting()->post($url . '?wait=1', [
             'embeds' => [
                 [
                     'title' => '#' . appName() . base_convert($this->cards->id, 10, 36),
@@ -90,6 +90,10 @@ class DiscordPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $response->status());
 
+        if (!$this->accepted($response, 'id')) {
+            return;
+        }
+
         /**
          * 建立 PlatformCards 紀錄
          */
@@ -105,6 +109,8 @@ class DiscordPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

@@ -32,7 +32,7 @@ class UsersTable extends DataTable
         }
 
         return $query
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
             ->when($this->getFilter('verified'), function ($query, $verified) {

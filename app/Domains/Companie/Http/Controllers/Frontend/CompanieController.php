@@ -2,6 +2,7 @@
 
 namespace App\Domains\Companie\Http\Controllers\Frontend;
 
+use App\Domains\Companie\Http\Requests\Api\StoreCompanieRequest;
 use App\Domains\Companie\Models\Companies;
 use App\Domains\Companie\Services\CompanieService;
 use App\Http\Controllers\Controller;
@@ -62,14 +63,24 @@ class CompanieController extends Controller
      */
     public function edit(Request $request, Companies $companie)
     {
-        if ($request->user()->id !== $companie->model_id) {
+        if (!$companie->ownedBy($request->user())) {
             return redirect()
                 ->route(homeRoute())
                 ->withFlashDanger(__('You do not have access to do that.'));
         }
 
+        abort_if($companie->blockade, 403);
+
         return view('frontend.companie.edit')
             ->with('companie', $companie);
+    }
+
+    public function update(StoreCompanieRequest $request, Companies $companie)
+    {
+        $this->service->update($companie, $request->validated());
+
+        return redirect()->route('frontend.companie.show', $companie->uuid)
+            ->withFlashSuccess(__('The companie was successfully updated.'));
     }
 
     /**
@@ -80,7 +91,7 @@ class CompanieController extends Controller
      */
     public function destroy(Request $request, Companies $companie)
     {
-        if ($request->user()->id !== $companie->model_id) {
+        if (!$companie->ownedBy($request->user())) {
             return redirect()
                 ->route(homeRoute())
                 ->withFlashDanger(__('You do not have access to do that.'));

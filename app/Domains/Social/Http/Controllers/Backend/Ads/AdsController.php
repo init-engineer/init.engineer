@@ -57,7 +57,6 @@ class AdsController extends Controller
     {
         $data = $request->validated();
         $data['model_id'] = $request->user()->id;
-        $data['ads_path'] = $request->file('ads_banner')->storePublicly('public/ads');
         $ads = $this->adsService->store($data);
 
         return redirect()->route('admin.social.ads.show', $ads)->withFlashSuccess(__('The ads was successfully created.'));

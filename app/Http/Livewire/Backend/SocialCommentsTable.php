@@ -65,7 +65,7 @@ class SocialCommentsTable extends DataTable
         }
 
         return ModerationGate::unrestricted($query)
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));
     }

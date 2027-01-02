@@ -1,6 +1,8 @@
 <?php
 
 use App\Domains\Companie\Http\Controllers\Api\JobsController;
+use App\Domains\Social\Http\Middleware\EnsureCanSpeak;
+use App\Domains\Social\Http\Middleware\EnsureVerifiedContributor;
 
 /**
  * All route names are prefixed with 'api.jobs'.
@@ -9,6 +11,7 @@ use App\Domains\Companie\Http\Controllers\Api\JobsController;
  */
 Route::group([
     'prefix' => 'jobs',
+    'middleware' => ['auth', EnsureVerifiedContributor::class, EnsureCanSpeak::class],
     'as' => 'jobs.',
     'namespace' => 'Jobs',
 ], function () {

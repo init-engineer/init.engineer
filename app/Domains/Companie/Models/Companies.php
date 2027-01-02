@@ -2,6 +2,7 @@
 
 namespace App\Domains\Companie\Models;
 
+use App\Domains\Auth\Models\User;
 use App\Domains\Companie\Models\Traits\Method\CompaniesMethod;
 use App\Domains\Companie\Models\Traits\Relationship\CompaniesRelationship;
 use App\Models\Traits\Uuid;
@@ -17,6 +18,11 @@ class Companies extends Model
         CompaniesMethod,
         CompaniesRelationship,
         Uuid;
+
+    public function ownedBy(User $user): bool
+    {
+        return $this->model_type === User::class && $this->model_id === $user->getKey();
+    }
 
     /**
      * The table associated with the model.

@@ -28,13 +28,16 @@ class JobsController extends Controller
      */
     public function list(Request $request, Companies $companie)
     {
-        if ($request->user()->id !== $companie->model_id) {
+        if (!$companie->ownedBy($request->user())) {
             return redirect()
                 ->route(homeRoute())
                 ->withFlashDanger(__('You do not have access to do that.'));
         }
 
-        // ...
+        return view('frontend.companie.jobs.index', [
+            'companie' => $companie,
+            'jobs' => $companie->jobs()->latest('id')->paginate(10),
+        ]);
     }
 
     /**
@@ -45,32 +48,18 @@ class JobsController extends Controller
      */
     public function create(Request $request, Companies $companie)
     {
-        if ($request->user()->id !== $companie->model_id) {
+        if (!$companie->ownedBy($request->user())) {
             return redirect()
                 ->route(homeRoute())
                 ->withFlashDanger(__('You do not have access to do that.'));
         }
 
-        // ...
-    }
+        abort_if(!$companie->active || $companie->blockade, 403);
 
-    /**
-     * @param Request $request
-     * @param Companies $companie
-     * @param CompanieJobs $job
-     *
-     * @return mixed
-     */
-    public function edit(Request $request, Companies $companie, CompanieJobs $job)
-    {
-        if ($request->user()->id !== $companie->model_id ||
-            $companie->id !== $job->companie_id) {
-            return redirect()
-                ->route(homeRoute())
-                ->withFlashDanger(__('You do not have access to do that.'));
-        }
-
-        // ...
+        return view('frontend.companie.jobs.create', [
+            'companie' => $companie,
+            'types' => CompanieJobs::TYPES,
+        ]);
     }
 
     /**
@@ -84,24 +73,5 @@ class JobsController extends Controller
         return view('frontend.jobs.show')
             ->with('job', $job)
             ->with('companie', $job->companie());
-    }
-
-    /**
-     * @param Request $request
-     * @param Companies $companie
-     * @param CompanieJobs $job
-     *
-     * @return mixed
-     */
-    public function destroy(Request $request, Companies $companie, CompanieJobs $job)
-    {
-        if ($request->user()->id !== $companie->model_id ||
-            $companie->id !== $job->companie_id) {
-            return redirect()
-                ->route(homeRoute())
-                ->withFlashDanger(__('You do not have access to do that.'));
-        }
-
-        // ...
     }
 }

@@ -226,3 +226,23 @@ test('two tabs share a pending UUID, a late confirmation cannot retire the next 
     assert.equal((await beginSubmission('/tabs', draft)).id, next.id);
     next.confirm();
 });
+
+test('article receipts distinguish theme and font while ignoring challenge responses', async () => {
+    mock([]);
+    const start = async body => (await beginSubmission('/styled', body)).id;
+    const id = await start(draft);
+    assert.equal(await start({ ...draft, [field]: 'new' }), id);
+    for (const config of [{ theme: 'pink' }, { font: 'kaiu' }]) {
+        assert.notEqual(await start({ ...draft, config: { ...draft.config, ...config } }), id);
+    }
+});
+
+test('replies share a retry key only for the same parent', async () => {
+    mock([]);
+    const url = '/cards/7/comments';
+    const body = { comments: 'Same local reply' };
+    const first = await beginSubmission(url, { ...body, parent_id: 1 });
+    assert.equal(first.id, (await beginSubmission(url, { ...body, parent_id: 1 })).id);
+    assert.notEqual(first.id, (await beginSubmission(url, { ...body, parent_id: 2 })).id);
+    assert.notEqual(first.id, (await beginSubmission(url, body)).id);
+});

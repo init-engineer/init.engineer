@@ -2237,7 +2237,7 @@ Date.prototype.yyyymmdd = function (val = "$1-$2-$3") {
 };
 </script>
 
-<style>
+<style scoped>
 /* CONTAINERS */
 .checkout-container {
   max-width: 850px;
@@ -2260,6 +2260,27 @@ Date.prototype.yyyymmdd = function (val = "$1-$2-$3") {
 }
 .col:first-of-type {
   margin-left: 0;
+}
+@media (max-width: 575px) {
+  .form .plan label.col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    height: 84px;
+    line-height: 1.2;
+    font-size: 18px;
+  }
+  .form .plan label.pattern-col {
+    width: 31%;
+  }
+  .form .plan input:checked + label.col:after {
+    width: 24px;
+    height: 24px;
+    line-height: 20px;
+    top: 2px;
+    right: 2px;
+  }
 }
 /* CLEARFIX */
 .cf:before,

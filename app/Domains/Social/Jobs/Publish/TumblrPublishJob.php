@@ -103,7 +103,7 @@ class TumblrPublishJob implements ShouldQueue, ShouldBeUnique
         if (!$this->ready(claim: true)) {
             return;
         }
-        $response = Http::withMiddleware($middleware)
+        $response = Http::withoutRedirecting()->withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://api.tumblr.com',
                 'auth' => 'oauth',
@@ -120,6 +120,10 @@ class TumblrPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $response->status());
 
+        if (!$this->accepted($response, 'response.id_string')) {
+            return;
+        }
+
         /**
          * 建立 PlatformCards 紀錄
          */
@@ -134,6 +138,8 @@ class TumblrPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards
