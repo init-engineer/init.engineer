@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -140,48 +141,24 @@ class PlurkCommentsJob implements ShouldQueue
             $profile = $client->get('/APP/Profile/getPublicProfile', [
                 'user_id' => $response['user_id'],
             ]);
-            if ($commentModel = $this->platformCards->card?->comments()
-                ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $platform_string_id)->first()) {
-                /**
-                 * 判斷內容是否需要更新。
-                 */
-                if ($commentModel->content != $response['content']) {
-                    $commentModel->content = $response['content'];
-                    $commentModel->save();
-                }
-
-                /**
-                 * 判斷有沒有正確獲得使用者資訊
-                 */
-                if ($profile->successful()) {
-                    /**
-                     * 判斷使用者資訊是否需要更新。
-                     */
-                    if ($commentModel->user_id != $profile->json()['user_info']['id'] ||
-                        $commentModel->user_name != $profile->json()['user_info']['full_name'] ||
-                        $commentModel->user_avatar != $profile->json()['user_info']['avatar_big']) {
-                        $commentModel->user_id = $profile->json()['user_info']['id'];
-                        $commentModel->user_name = $profile->json()['user_info']['full_name'];
-                        $commentModel->user_avatar = $profile->json()['user_info']['avatar_big'];
-                        $commentModel->save();
-                    }
-                }
-            } else {
-                /**
-                 * Comment 並不存在，直接寫入一筆新的資料。
-                 */
-                $commentService->store(array(
-                    'card_id' => $this->platformCards->card_id,
-                    'platform_id' => $this->platform->id,
-                    'platform_card_id' => $this->platformCards->id,
-                    'comment_id' => $platform_string_id,
-                    'user_id' => $profile->json()['user_info']['id'],
-                    'user_name' => $profile->json()['user_info']['full_name'],
-                    'user_avatar' => $profile->json()['user_info']['avatar_big'],
-                    'content' => $response['content'],
-                    'created_at' => $response['posted'],
-                ));
+            if (!is_string($response['content'] ?? null) || trim($response['content']) === '') {
+                continue;
             }
+            $info = $profile->successful() ? $profile->json('user_info') : null;
+            $author = isset($info['id'], $info['full_name'], $info['avatar_big']) ? [
+                'user_id' => $info['id'], 'user_name' => $info['full_name'], 'user_avatar' => $info['avatar_big'],
+            ] : [];
+
+            // As for Facebook, keep provider requests outside the write transaction.
+            DB::transaction(function () use ($commentService, $platform_string_id, $response, $author) {
+                if (DB::getDriverName() === 'sqlite') {
+                    PlatformCards::whereKey($this->platformCards->id)->toBase()->update(['id' => DB::raw('id')]);
+                }
+                $link = PlatformCards::lockForUpdate()->find($this->platformCards->id);
+                if ($link && app(CardDelivery::class)->mayFetch($this->platform, $this->platformCards, Platform::TYPE_PLURK)) {
+                    $commentService->import($link, $platform_string_id, $response['content'], $response['posted'], profile: $author);
+                }
+            });
         }
     }
 }

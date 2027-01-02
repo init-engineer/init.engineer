@@ -5,6 +5,7 @@
       {{ expanded ? "收合回覆" : "回覆留言" }}
     </button>
     <div v-if="!parentId || expanded" class="content py-2">
+      <div v-if="waitNotice" class="alert alert-info position-static my-2">{{ waitNotice }}</div>
       <div class="inputGroup">
         <img v-if="!parentId"
           :src="picture"
@@ -30,7 +31,7 @@
         <button
           class="btn btn-info btn-lg"
           @click="submit()"
-          :disabled="comments.trim().length < 6 || status === 'submit' || retryAfter > 0"
+          :disabled="!!waitNotice || comments.trim().length < 6 || status === 'submit' || retryAfter > 0"
         >
           <div v-if="retryAfter">{{ retryAfter }} 秒後可重試</div>
           <div v-else-if="status === 'wait'">{{ parentId ? "送出回覆" : "送出" }}</div>
@@ -57,6 +58,7 @@ export default {
   name: "CommentsReply",
   emits: ["published"],
   props: {
+    waitNotice: String,
     parentId: Number,
     cid: {
       type: Number,
@@ -88,7 +90,7 @@ export default {
       if (this.expanded) this.$nextTick(() => this.$refs.editor?.focus());
     },
     async submit() {
-      if (this.status !== "wait" || this.retryAfter) return;
+      if (this.waitNotice || this.status !== "wait" || this.retryAfter) return;
       const comments = this.comments;
       this.status = "submit";
       try {

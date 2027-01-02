@@ -2,6 +2,7 @@
 
 namespace App\Domains\Social\Services\Moderation;
 
+use App\Domains\Social\Services\Posting\PromotionSignature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -89,6 +90,37 @@ final class SourceRules
         return $result;
     }
 
+    /** Shared by local writes and changed imported text. No account inference for imports. */
+    public function inspect(string $text, array $repeat = []): array
+    {
+        $reasons = [];
+        foreach ($repeat as $rule) {
+            $reasons[] = $rule === 'repeated_reply' ? 'repeat_reply' : 'repeat_link';
+        }
+        $mode = config('social_moderation.solicitation');
+        if (in_array($mode, ['observe', 'enforce'], true) && ($reason = PromotionSignature::solicitation($text))) {
+            $disposition = $reason === 'weak_offer' ? 'observe' : $mode;
+            $this->countHit($reason, $disposition);
+            if ($disposition === 'enforce') {
+                $reasons[] = $reason;
+            }
+        }
+        $assessment = $this->assess($text, PromotionSignature::sources($text), (bool) $reasons);
+        $assessment['reasons'] = array_values(array_unique(array_merge($assessment['reasons'], $reasons)));
+        $assessment['hold'] = (bool) $assessment['reasons'];
+
+        return $assessment;
+    }
+
+    private function countHit(string $kind, string $mode): void
+    {
+        $counter = ['day' => today()->toDateString(), 'kind' => $kind, 'mode' => $mode];
+        rescue(static function () use ($counter) {
+            DB::table('social_moderation_counts')->insertOrIgnore($counter);
+            DB::table('social_moderation_counts')->where($counter)->increment('hits');
+        }, report: false);
+    }
+
     /** A domain alone (even a listed platform) never establishes abuse. */
     public function assess(string $text, array $sources = [], bool $corroborated = false): array
     {
@@ -102,11 +134,7 @@ final class SourceRules
                 ? $read() : rescue($read, collect(), report: false);
             foreach ($hits->groupBy('kind') as $kind => $matches) {
                 $mode = $modes[$kind] === 'enforce' ? 'enforce' : 'observe';
-                $counter = ['day' => today()->toDateString(), 'kind' => $kind, 'mode' => $mode];
-                rescue(static function () use ($counter) {
-                    DB::table('social_moderation_counts')->insertOrIgnore($counter);
-                    DB::table('social_moderation_counts')->where($counter)->increment('hits');
-                }, report: false);
+                $this->countHit($kind, $mode);
                 if ($mode === 'enforce' && ($kind !== 'domain' || $corroborated)) {
                     $signals[] = 'source_' . $kind;
                 }
@@ -136,6 +164,7 @@ final class SourceRules
 
     public static function excerpt(string $text): string
     {
+        $text = PromotionSignature::redact($text);
         $text = preg_replace([self::URL, self::CONTACT], ['[網址]', '[聯絡帳號]'], $text);
         $text = preg_replace('~[\w.+-]*@[^\s，。]+|(?:[a-f0-9]*:){2,}[a-f0-9:]*|(?:\d[\d(). +\-]{5,}\d)~iu', '[已遮蔽]', $text);
         $text = preg_replace(self::DOMAIN, '[網域]', $text);

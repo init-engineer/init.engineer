@@ -16,6 +16,7 @@ use App\Domains\Social\Services\Image\ImagesGenerator;
 use App\Http\Controllers\Controller;
 use App\Domains\Social\Services\Posting\Contribution;
 use App\Domains\Social\Services\Posting\PostingAttempt;
+use App\Domains\Social\Services\Posting\PostingEligibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -23,6 +24,12 @@ class PublishController extends Controller
 {
     public function __construct(private CardsService $service, private Contribution $contribution)
     {
+    }
+
+    public function eligibility(Request $request)
+    {
+        return response()->json(['restriction' => PostingEligibility::restriction($request->user())])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function article(PublishArticleRequest $request)

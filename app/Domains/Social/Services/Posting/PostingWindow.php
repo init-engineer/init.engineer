@@ -4,6 +4,7 @@ namespace App\Domains\Social\Services\Posting;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** One account, one attempt, one clock reading. All intervals are (now - window, now]. */
 final class PostingWindow
@@ -52,17 +53,20 @@ final class PostingWindow
         }
 
         if ($attempt->kind !== 'resend') {
+            $checkReply = $attempt->reply !== null && isset($this->rules['repeated_reply']);
             $this->signatureSeconds = max(
                 $this->rules['repeated_destination']['seconds'] ?? 0,
                 $this->rules['destination_burst']['seconds'] ?? 0,
+                $checkReply ? $this->rules['repeated_reply']['seconds'] : 0,
             );
             if ($this->signatureSeconds || isset($this->rules['bulk_promotion'])) {
-                $this->signature = PromotionSignature::make($attempt->text, $key);
-                if ($this->signature && !isset($this->rules['repeated_destination'])) {
+                $this->signature = PromotionSignature::make($attempt->text, $key, $checkReply);
+                if ($this->signature && !$this->signature['invite'] && !isset($this->rules['repeated_destination'])) {
                     unset($this->signature['grams']);
                     if (!$this->signature['promotion']) {
                         $this->signature = null;
                     }
+                    $this->signatureSeconds = $this->rules['destination_burst']['seconds'] ?? 0;
                 }
             }
         }
@@ -73,6 +77,9 @@ final class PostingWindow
         $names = $attempt->subjectId === null ? self::QUOTAS[$attempt->kind] : [];
         if ($attempt->kind !== 'resend') {
             array_push($names, 'repeated_destination', 'destination_burst', 'bulk_promotion');
+            if ($attempt->reply !== null) {
+                $names[] = 'repeated_reply';
+            }
             if ($attempt->subjectId === null) {
                 $names[] = 'duplicate_'.$attempt->kind;
             }
@@ -114,7 +121,8 @@ final class PostingWindow
         }
         if ($this->signature) {
             $this->checkDestinations($this->signatureSeconds
-                ? (clone $history)->whereIn('kind', ['signal_post', 'signal_comment'])->get(['occurred_us', 'card_id', 'details'])
+                ? (clone $history)->whereIn('kind', ['signal_post', 'signal_comment'])
+                    ->get(['kind', 'occurred_us', 'card_id', 'subject_id', 'details'])
                 : collect());
         }
 
@@ -179,8 +187,17 @@ final class PostingWindow
         // Count distinct cards separately for each destination. An A+B message
         // may not bridge an earlier card linking only to A and one linking only to B.
         $matches = [];
+        $siblings = [];
+        $reply = $this->rules['repeated_reply'] ?? null;
         foreach ($history as $row) {
             if ((int) $row->card_id === $this->attempt->cardId) {
+                if ($current['invite'] && $row->kind === 'signal_comment'
+                    && $row->occurred_us > $this->now - $reply['seconds'] * 1_000_000) {
+                    $other = json_decode($row->details, true, flags: JSON_THROW_ON_ERROR);
+                    if (($other['invite'] ?? false) && PromotionSignature::similar($current, $other)) {
+                        $siblings[] = $row->subject_id;
+                    }
+                }
                 continue;
             }
             $other = json_decode($row->details, true, flags: JSON_THROW_ON_ERROR);
@@ -201,6 +218,16 @@ final class PostingWindow
                         $matches[$name][$target][$row->card_id] = true;
                     }
                 }
+            }
+        }
+        // Count existing threads without storing a second copy of parent identifiers.
+        if ($siblings && count($siblings) >= $reply['limit'] - 1) {
+            $threads = DB::table('social_comments')->whereIn('id', $siblings)
+                ->where('card_id', $this->attempt->cardId)->where('platform_id', 1)
+                ->whereNull('deleted_at')->where('reply', '!=', $this->attempt->reply)
+                ->distinct()->count('reply');
+            if (1 + $threads >= $reply['limit'] && $this->enforced('repeated_reply')) {
+                $this->review[] = 'repeated_reply';
             }
         }
         foreach ($matches as $name => $destinations) {

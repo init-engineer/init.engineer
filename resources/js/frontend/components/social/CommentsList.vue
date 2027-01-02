@@ -1,6 +1,6 @@
 <template>
   <div>
-    <CommentsReply v-if="name !== undefined" :cid="cid" :name="name" :picture="picture"
+    <CommentsReply v-if="name !== undefined" :cid="cid" :name="name" :picture="picture" :wait-notice="waitNotice"
       @published="addComment" />
     <div class="media" v-for="comment in comments" :key="comment.id">
       <img
@@ -17,7 +17,7 @@
         <UserText :text="comment.content" />
         <ReportButton v-if="canReport" :cid="cid" :comment="comment.id" label="留言" />
         <CommentsReply v-if="name !== undefined && comment.can_reply" :cid="cid" :name="name"
-          :picture="picture" :parent-id="comment.id" @published="addReply(comment, $event)" />
+          :picture="picture" :parent-id="comment.id" :wait-notice="waitNotice" @published="addReply(comment, $event)" />
         <div
           class="media mt-2"
           v-for="reply in comment.replys"
@@ -74,9 +74,11 @@
 import CommentsReply from "./CommentsReply.vue";
 import ReportButton from "./ReportButton.vue";
 import UserText from "./UserText.vue";
+import { eligibility } from "../../eligibility.js";
 
 export default {
   name: "CommentsList",
+  mixins: [eligibility],
   components: { CommentsReply, ReportButton, UserText },
   props: {
     canReport: Boolean,

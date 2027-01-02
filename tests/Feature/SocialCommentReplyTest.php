@@ -42,7 +42,7 @@ class SocialCommentReplyTest extends TestCase
 
     private function createRoot(): int
     {
-        $created = $this->actingAs(User::factory()->user()->create())
+        $created = $this->actingAs(User::factory()->user()->create(['created_at' => now()->subDays(8)]))
             ->postJson($this->url, ['comments' => 'First comment'])->assertCreated()
             ->assertJsonMissingPath('data.comment_id')->assertJsonMissingPath('data.user_id');
 
@@ -56,7 +56,7 @@ class SocialCommentReplyTest extends TestCase
     public function test_list_id_can_be_used_to_reply_reload_and_report_without_exposing_internal_keys(): void
     {
         $parent = $this->createRoot();
-        $this->actingAs(User::factory()->user()->create());
+        $this->actingAs(User::factory()->user()->create(['created_at' => now()->subDays(8)]));
         $body = ['comments' => 'A local reply', 'parent_id' => $parent];
         $headers = ['Idempotency-Key' => (string) Str::uuid()];
         $child = $this->postJson($this->url, $body, $headers)->assertCreated()->json('data.id');
@@ -77,7 +77,7 @@ class SocialCommentReplyTest extends TestCase
 
     public function test_imported_root_preserves_legacy_keys_and_local_authorship_without_conflicting_targets(): void
     {
-        $member = User::factory()->user()->create();
+        $member = User::factory()->user()->create(['created_at' => now()->subDays(8)]);
         $this->actingAs($member);
         // A numeric platform key is still a legacy string, never a local database id.
         $legacy = '9876543210123456789';
@@ -112,7 +112,7 @@ class SocialCommentReplyTest extends TestCase
         $parent = $this->getJson($this->url)->assertOk()
             ->assertJsonPath('data.0.can_reply', false)->assertJsonPath('data.1.can_reply', false)
             ->json('data.0.id');
-        $this->actingAs(User::factory()->user()->create())
+        $this->actingAs(User::factory()->user()->create(['created_at' => now()->subDays(8)]))
             ->postJson($this->url, ['comments' => 'Ambiguous reply', 'parent_id' => $parent])->assertNotFound();
         $this->assertSame(2, $this->card->comments()->count());
     }
@@ -145,7 +145,7 @@ class SocialCommentReplyTest extends TestCase
         $this->postJson($this->url, $body + ['parent_id' => $parent + 1])->assertNotFound();
         $this->actingAs(User::factory()->user()->create(['email_verified_at' => null]))
             ->postJson($this->url, $target)->assertForbidden();
-        $this->actingAs(User::factory()->user()->create());
+        $this->actingAs(User::factory()->user()->create(['created_at' => now()->subDays(8)]));
         $this->card->update(['blockade' => true]);
         $this->postJson($this->url, $target)->assertNotFound();
         $this->card->update(['blockade' => false]);

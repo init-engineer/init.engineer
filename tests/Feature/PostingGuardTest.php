@@ -58,7 +58,10 @@ class PostingGuardTest extends TestCase
 
     public function test_default_observation_never_escalates_or_changes_the_write(): void
     {
-        $this->assertSame(['observe'], array_values(array_unique(array_column(config('posting_guard.rules'), 'mode'))));
+        $rules = config('posting_guard.rules');
+        $this->assertSame('enforce', $rules['repeated_reply']['mode']);
+        unset($rules['repeated_reply']);
+        $this->assertSame(['observe'], array_values(array_unique(array_column($rules, 'mode'))));
         $this->travel(8)->days();
         $attempt = Attempt::comment('立即加入限時免費優惠方案 https://example.test/offer', 101);
         $this->send($attempt);

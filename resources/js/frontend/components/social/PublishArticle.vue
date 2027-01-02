@@ -1,6 +1,7 @@
 <template>
     <div class="multi-step-form" style="max-width: 100vw">
         <div class="multi-form py-3 mx-3">
+            <div v-if="waitNotice" class="alert alert-info position-static mx-3 mb-3">{{ waitNotice }}</div>
             <div class="inner">
                 <ul class="steps p-0" @click="onClickListener($event)">
                     <!-- Step 1 - 編輯文章內容 Start -->
@@ -272,7 +273,7 @@
                                     </h3>
                                     <div class="buttons">
                                         <button type="button" class="submit btn yes" @click="submitForm()"
-                                            :disabled="final !== null || retryAfter > 0">
+                                            :disabled="!!waitNotice || final !== null || retryAfter > 0">
                                             <div v-if="retryAfter">{{ retryAfter }} 秒後可重試</div>
                                             <div v-else-if="final === null">送出投稿</div>
                                             <div v-else>
@@ -395,8 +396,10 @@
 import ArticlePreview from "./ArticlePreview.vue";
 import { submitPublication } from "./publish.js";
 import { stopCountdown } from "../../submission.js";
+import { eligibility } from "../../eligibility.js";
 
 export default {
+    mixins: [eligibility],
     name: "PublishArticle",
     components: {
         ArticlePreview,
@@ -486,6 +489,7 @@ export default {
                     : null;
         },
         submitForm() {
+            if (this.waitNotice) return;
             return submitPublication(this, "article", {
                 content: this.content,
                 config: { theme: this.selector.theme, font: this.selector.font },

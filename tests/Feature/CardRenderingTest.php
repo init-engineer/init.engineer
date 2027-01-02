@@ -35,7 +35,7 @@ class CardRenderingTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Ads::query()->update(['active' => false]);
-        $this->loginAsAdmin();
+        $this->loginAsAdmin()->forceFill(['created_at' => now()->subDays(8)])->save();
     }
 
     private function ad(string $type = Ads::TYPE_BANNER): array

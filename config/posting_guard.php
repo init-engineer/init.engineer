@@ -21,6 +21,7 @@ return [
         'duplicate_comment' => ['mode' => env('POSTING_DUPLICATE_COMMENT', 'observe'), 'seconds' => 30],
         'duplicate_post' => ['mode' => env('POSTING_DUPLICATE_POST', 'observe'), 'seconds' => 30],
         'repeated_destination' => ['mode' => env('POSTING_REPEATED_DESTINATION', 'observe'), 'limit' => 3, 'seconds' => 600],
+        'repeated_reply' => ['mode' => env('POSTING_REPEATED_REPLY', 'enforce'), 'limit' => 3, 'seconds' => 600],
         'destination_burst' => ['mode' => env('POSTING_DESTINATION_BURST', 'observe'), 'limit' => 5, 'seconds' => 600],
         'bulk_promotion' => ['mode' => env('POSTING_BULK_PROMOTION', 'observe'), 'limit' => 4],
     ],
