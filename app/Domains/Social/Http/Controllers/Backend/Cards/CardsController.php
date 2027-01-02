@@ -65,6 +65,7 @@ class CardsController extends Controller
     public function show(Cards $cards)
     {
         return view('backend.social.cards.show')
+            ->with('deliveries', app(CardDelivery::class)->history($cards->id))
             ->with('cards', $cards);
     }
 
@@ -89,9 +90,7 @@ class CardsController extends Controller
     {
         $this->cardsService->ensurePublishable($cards);
         abort_unless(Cards::active()->whereKey($cards->id)->exists(), 403);
-        app(CardDelivery::class)->schedule($cards->id, Platform::ACTION_PUBLISH);
-
-        return redirect()->route('admin.social.cards.index')->withFlashSuccess(__('The cards was successfully updated.'));
+        return $this->schedulePlatform($cards, Platform::ACTION_PUBLISH);
     }
 
     /**
@@ -103,9 +102,18 @@ class CardsController extends Controller
     public function notification(Cards $cards)
     {
         $this->cardsService->ensurePublishable($cards);
-        app(CardDelivery::class)->schedule($cards->id, Platform::ACTION_NOTIFICATION);
+        return $this->schedulePlatform($cards, Platform::ACTION_NOTIFICATION);
+    }
 
-        return redirect()->route('admin.social.cards.index')->withFlashSuccess(__('The cards was successfully updated.'));
+    private function schedulePlatform(Cards $cards, string $action)
+    {
+        $accepted = app(CardDelivery::class)->schedule($cards->id, $action);
+        $redirect = redirect()->route('admin.social.cards.show', $cards);
+        if (!$accepted) {
+            return $redirect->withFlashWarning('本次沒有新增排程或確認送達。請核對外送狀態、既有排程與平台設定。');
+        }
+
+        return $redirect->withFlashSuccess('至少一個平台已受理排程或確認送達，請查看各平台外送狀態。');
     }
 
     /**

@@ -1,4 +1,19 @@
-#container {
+#container,
+.auth-mobile {
+    input[name="terms"] {
+        display: block;
+        position: absolute;
+        opacity: 0;
+        margin: 0;
+        width: 24px;
+        height: 24px;
+
+        &:focus-visible + .check-box {
+            outline: 2px solid currentColor;
+            outline-offset: 3px;
+        }
+    }
+
     background-color: var(--background-secondary-light);
     box-shadow: 12px 12px 0px rgba(0, 0, 0, 0.25), 0px 0px 12px rgba(0, 0, 0, 0.25);
     position: relative;

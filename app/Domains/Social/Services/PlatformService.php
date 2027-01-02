@@ -62,7 +62,7 @@ class PlatformService extends BaseService
                 'name' => $data['name'],
                 'action' => $data['action'],
                 'type' => $data['type'],
-                'active' => $data['active'],
+                'active' => $data['active'] ?? false,
                 'config' => $this->createConfig($data),
             ]);
         } catch (Exception $e) {
@@ -94,7 +94,7 @@ class PlatformService extends BaseService
                 'name' => $data['name'],
                 'action' => $data['action'] ?? $platform->action,
                 'type' => $data['type'] ?? $platform->type,
-                'active' => $data['active'],
+                'active' => $data['active'] ?? false,
                 'config' => $this->createConfig($data),
             ]);
         } catch (Exception $e) {
@@ -263,8 +263,9 @@ class PlatformService extends BaseService
         return $this->model::create([
             'name' => $data['name'],
             'type' => $data['type'],
-            'active' => $data['active'],
-            'config' => json_encode($data['config']),
+            'active' => $data['active'] ?? false,
+            'action' => $data['action'] ?? Platform::ACTION_INACTION,
+            'config' => $data['config'],
         ]);
     }
 }

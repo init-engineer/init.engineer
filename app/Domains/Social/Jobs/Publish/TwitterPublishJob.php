@@ -85,7 +85,7 @@ class TwitterPublishJob implements ShouldQueue, ShouldBeUnique
         /**
          * 開始執行通知
          */
-        $client = Http::withMiddleware($middleware)
+        $client = Http::withoutRedirecting()->withMiddleware($middleware)
             ->withOptions([
                 'auth' => 'oauth',
             ]);
@@ -118,6 +118,9 @@ class TwitterPublishJob implements ShouldQueue, ShouldBeUnique
         activity('social cards - twitter publish - picture')
             ->performedOn($this->cards)
             ->log('HTTP ' . $pictureResponse->status());
+        if (!$this->accepted($pictureResponse, 'media_id_string', preparation: true)) {
+            return;
+        }
 
         /**
          * 整理文章通知的內容
@@ -146,6 +149,10 @@ class TwitterPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $tweetResponse->status());
 
+        if (!$this->accepted($tweetResponse, 'id_str')) {
+            return;
+        }
+
         /**
          * 建立 PlatformCards 紀錄
          */
@@ -160,6 +167,8 @@ class TwitterPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

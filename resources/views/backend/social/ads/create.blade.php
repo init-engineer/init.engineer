@@ -20,11 +20,12 @@
                     <label for="type" class="col-md-2 col-form-label">@lang('Type')</label>
 
                     <div class="col-md-10">
-                        <select name="type" class="form-control" required>
-                            <option value="{{ $model::TYPE_ALL }}">@lang('Draw All')</option>
-                            <option value="{{ $model::TYPE_BANNER }}">@lang('Draw Banner')</option>
-                            <option value="{{ $model::TYPE_CONTENT }}">@lang('Draw Content')</option>
+                        <select name="type" id="type" class="form-control" required>
+                            <option value="{{ $model::TYPE_ALL }}" @selected(old('type') === $model::TYPE_ALL)>@lang('Draw All')</option>
+                            <option value="{{ $model::TYPE_BANNER }}" @selected(old('type') === $model::TYPE_BANNER)>@lang('Draw Banner')</option>
+                            <option value="{{ $model::TYPE_CONTENT }}" @selected(old('type') === $model::TYPE_CONTENT)>@lang('Draw Content')</option>
                         </select>
+                        <small class="form-text text-muted">渲染內文需填寫內容，渲染橫幅需提供 960 × 240 圖片。選擇「渲染全部」時請提供兩者。</small>
                     </div>
                 </div><!--form-group-->
 
@@ -32,7 +33,7 @@
                     <label for="name" class="col-md-2 col-form-label">@lang('Name')</label>
 
                     <div class="col-md-10">
-                        <input type="text" name="name" class="form-control" placeholder="{{ __('Name') }}" value="{{ old('name') }}" maxlength="255" required />
+                        <input type="text" name="name" class="form-control" placeholder="{{ __('Name') }}" value="{{ old('name') }}" maxlength="191" required />
                     </div>
                 </div><!--form-group-->
 
@@ -40,7 +41,7 @@
                     <label for="content" class="col-md-2 col-form-label">@lang('Content')</label>
 
                     <div class="col-md-10">
-                        <textarea class="form-control" name="content" id="content" rows="3" placeholder="{{ __('Content') }}" maxlength="1024" required>{{ old('content') }}</textarea>
+                        <textarea class="form-control" name="content" id="content" rows="3" placeholder="{{ __('Content') }}" maxlength="1024">{{ old('content') }}</textarea>
                     </div>
                 </div><!--form-group-->
 
@@ -48,7 +49,7 @@
                     <label for="ads_banner" class="col-md-2 col-form-label">@lang('Ads Banner')</label>
 
                     <div class="col-md-10">
-                        <input type="file" name="ads_banner" class="form-control" placeholder="{{ __('Ads Banner') }}" value="{{ old('ads_banner') }}" />
+                        <input type="file" id="ads_banner" name="ads_banner" class="form-control" placeholder="{{ __('Ads Banner') }}" accept="image/png,image/jpeg,image/gif,image/webp" />
                     </div>
                 </div><!--form-group-->
 

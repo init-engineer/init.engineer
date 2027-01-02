@@ -28,6 +28,7 @@ class CommentCollection extends ResourceCollection
                 'user_avatar' => $item->user_avatar,
                 'content' => $item->content,
                 'created_at' => $created_at->diffForHumans(),
+                'can_reply' => filled($item->comment_id) && (int) $item->matching_roots === 1,
                 'replys' => CommentResource::collection($item->replys),
             ];
         });

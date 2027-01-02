@@ -51,7 +51,7 @@ class SocialCardsSelfTable extends DataTable
 
         return Cards::where('model_type', User::class)
             ->where('model_id', auth()->id())
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'))
             ->when($this->getFilter('blockade'), fn ($query, $blockade) => $query->where('blockade', $blockade === 'yes'));
     }

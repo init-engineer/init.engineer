@@ -4,8 +4,16 @@
 @section('meta_title', '純靠北工程師《線上求籤服務》')
 @section('meta_description', '線上求籤服務，問天、問地、問自己，不如問問純靠北工程師《線上求籤服務》，想幫朋友求籤嗎？先承認你就是你朋友。')
 
+@if (is_file(public_path('fonts/kaiu.ttf')))
+    @push('after-styles')
+        <style>
+            @font-face { font-family: FortuneKai; src: url('/fonts/kaiu.ttf'); }
+        </style>
+    @endpush
+@endif
+
 @section('content')
-    <div class="container-fluid">
+    <div style="min-width: 0" class="container-fluid">
         <div class="card">
             <div class="card-header">
                 <h1 class="text-center w-100 my-2"><span>自助、免費、抽籤算命</span></h1>

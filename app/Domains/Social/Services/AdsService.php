@@ -84,8 +84,8 @@ class AdsService extends BaseService
         $result = [
             // 是否被置入廣告
             'result' => false,
-            // 抽選到的機率，區間為 0 ~ 10000
-            'lottery' => rand(0, 10000),
+            // 抽選到的機率，區間為 0 ~ 9999
+            'lottery' => random_int(0, 9999),
             // 這次抽選時，所採納的廣告
             'ads' => [],
             // 如果有抽中廣告的話
@@ -123,19 +123,14 @@ class AdsService extends BaseService
             /**
              * 判斷抽選到的機率是否有著落在廣告部屬機率當中
              */
-            if ($result['lottery'] >= $min && $result['lottery'] <= $max) {
-                $result['result'] = true;
-                $result['data'] = [
-                    'id' => $ad->id,
-                    'type' => $ad->type,
-                    'name' => $ad->name,
-                    'content' => $ad->content,
-                    'picture' => $ad->picture,
-                    'probability' => $ad->probability,
-                    'render' => $ad->render,
-                    'starts_at' => $ad->starts_at->timestamp,
-                    'ends_at' => $ad->ends_at->timestamp,
-                ];
+            if ($result['lottery'] >= $min && $result['lottery'] < $max) {
+                // Lock just the winner until deployment. Do not charge a replaced or retired campaign.
+                $winner = Ads::active()->lockForUpdate()->find($ad->id);
+                $fields = ['type', 'content', 'picture', 'probability', 'render', 'starts_at', 'ends_at'];
+                if ($winner && $winner->only($fields) == $ad->only($fields)) {
+                    $result['result'] = true;
+                    $result['data'] = end($result['ads']);
+                }
             }
 
             /**
@@ -159,86 +154,54 @@ class AdsService extends BaseService
      */
     public function store(array $data = []): Ads
     {
-        DB::beginTransaction();
+        return DB::transaction(function () use ($data) {
+            $ads = $this->createAds($data);
+            $this->saveBanner($ads, $data);
 
-        try {
-            $ads = $this->createAds([
-                'model_id' => $data['model_id'],
-                'type' => $data['type'],
-                'name' => $data['name'],
-                'content' => $data['content'] ?? null,
-                'probability' => $data['probability'] ?? 0,
-                'render' => $data['render'] ?? false,
-                'payment' => $data['payment'] ?? false,
-                'active' => $data['active'] ?? false,
-                'starts_at' => $data['starts_at'] ?? null,
-                'ends_at' => $data['ends_at'] ?? null,
-            ]);
-
-            if (isset($data['ads_banner'])) {
-                $ads->setPicture([
-                    'storage' => $data['ads_banner']->store('/ads/banner', 'public'),
-                ]);
-            }
-        } catch (Exception $e) {
-            DB::rollBack();
-
-            throw new GeneralException(__('There was a problem creating this ads. Please try again.'));
-        }
-
-        // event(new AdsCreated($ads));
-
-        DB::commit();
-
-        return $ads;
+            return $ads;
+        });
     }
 
-    /**
-     * @param Ads $ads
-     * @param array $data
-     *
-     * @return Ads
-     * @throws \Throwable
-     */
     public function update(Ads $ads, array $data = []): Ads
     {
-        DB::beginTransaction();
-
-        try {
-            $ads->update([
+        return DB::transaction(function () use ($ads, $data) {
+            $ads = Ads::lockForUpdate()->findOrFail($ads->id);
+            $ads->fill([
                 'type' => $data['type'] ?? $ads->type,
                 'name' => $data['name'] ?? $ads->name,
-                'content' => $data['content'] ?? $ads->content,
+                'content' => array_key_exists('content', $data) ? $data['content'] : $ads->content,
                 'probability' => $data['probability'] ?? $ads->probability,
-                'render' => isset($data['render']) ? true : false,
-                'payment' => isset($data['payment']) ? true : false,
-                'active' => isset($data['active']) ? true : false,
-                'starts_at' => isset($data['starts_at']) ? $data['starts_at'] . ' 12:00:00' : $ads->starts_at,
-                'ends_at' => isset($data['ends_at']) ? $data['ends_at'] . ' 12:00:00' : $ads->ends_at,
+                'render' => isset($data['render']),
+                'payment' => isset($data['payment']),
+                'active' => isset($data['active']),
+                'starts_at' => $data['starts_at'] ?? $ads->starts_at,
+                'ends_at' => $data['ends_at'] ?? $ads->ends_at,
             ]);
-
-            if (isset($data['ads_banner'])) {
-                $pictureJson = $ads->getPictureJson();
-                $url = $pictureJson['storage'];
-                if ($url !== 'img/default/banner-ads.png') {
-                    Storage::disk('public')->delete($url);
-                }
-
-                $ads->setPicture([
-                    'storage' => $data['ads_banner']->store('/ads/banner', 'public'),
-                ]);
+            if (!$ads->save()) {
+                throw new GeneralException(__('There was a problem updating this ads. Please try again.'));
             }
-        } catch (Exception $e) {
-            DB::rollBack();
+            $this->saveBanner($ads, $data);
 
-            throw new GeneralException(__('There was a problem updating this ads. Please try again.'));
+            return $ads;
+        });
+    }
+
+    private function saveBanner(Ads $ads, array $data): void
+    {
+        if (!isset($data['ads_banner'])) {
+            return;
         }
 
-        // event(new AdsUpdated($ads));
-
-        DB::commit();
-
-        return $ads;
+        // Old names remain referenced by historical article snapshots.
+        $path = $data['ads_banner']->store('ads/banner', 'public');
+        if (!$path) {
+            throw new GeneralException(__('There was a problem updating this ads. Please try again.'));
+        }
+        DB::afterRollBack(fn () => Storage::disk('public')->delete($path));
+        $ads->picture = ['storage' => $path, 'local' => null, 'imgur' => null];
+        if (!$ads->save()) {
+            throw new GeneralException(__('There was a problem updating this ads. Please try again.'));
+        }
     }
 
     /**

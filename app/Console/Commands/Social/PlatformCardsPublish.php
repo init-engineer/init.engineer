@@ -4,8 +4,6 @@ namespace App\Console\Commands\Social;
 
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
-use App\Domains\Social\Models\PlatformCards;
-use App\Domains\Social\Services\CardDelivery;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -16,6 +14,8 @@ use Illuminate\Console\Command;
  */
 class PlatformCardsPublish extends Command
 {
+    use SchedulesPlatformCards;
+
     /**
      * The name and signature of the console command.
      *
@@ -83,7 +83,7 @@ class PlatformCardsPublish extends Command
          * 紀錄執行時的時間戳記
          */
         $startCarbonTime = Carbon::now('Asia/Taipei');
-        $startCarbonString = $startCarbonTime->format('H:m:s');
+        $startCarbonString = $startCarbonTime->format('H:i:s');
 
         echo "========================================\n\r";
         echo "[$startCarbonString] 檢查近期通過群眾審核的文章，是否有被發表到社群平台。\n\r";
@@ -102,64 +102,38 @@ class PlatformCardsPublish extends Command
                 // 如果開始時間是 00:00 過後
                 if ($hour >= $this->doNotDisturbStart ||
                      $hour <= $this->doNotDisturbEnd) {
-                    // echo something ...
-                    return Command::INVALID;
+                    $this->line('勿擾時段，暫緩平台派送。');
+
+                    return Command::SUCCESS;
                 }
             } else {
                 // 如果開始時間是 23:59 以前
                 if ($hour >= $this->doNotDisturbStart &&
                      $hour <= $this->doNotDisturbEnd) {
-                    // echo something ...
-                    return Command::INVALID;
+                    $this->line('勿擾時段，暫緩平台派送。');
+
+                    return Command::SUCCESS;
                 }
             }
         }
 
         /**
-         * 抓出 3 天以內，群眾審核通過、尚未被刪除的文章
+         * 抓出 14 天以內，群眾審核通過、尚未被刪除的文章
          */
         $cards = Cards::whereDate('created_at', '>=', Carbon::now()->subDays(14))
             ->active(true)
             ->blockade(false)
             ->get();
 
-        /**
-         * 先把需要發表的社群平台抓出來
-         */
-        $platforms = Platform::where('action', Platform::ACTION_PUBLISH)
-            ->active()
-            ->pluck('id')
-            ->all();
-
-        /**
-         * 建立一個需要被跳過的社群平台列表
-         */
-        $date = Carbon::now()->subMinutes($this->delayMinutes);
-        $skipPlatforms = PlatformCards::select('platform_id')
-            ->whereIn('platform_id', $platforms)
-            ->where('created_at', '>=', $date)
-            ->groupBy('platform_id')
-            ->pluck('platform_id')
-            ->all();
-
-        $delivery = app(CardDelivery::class);
-        foreach ($cards as $card) {
-            foreach ($platforms as $platformId) {
-                if ($this->delayMode && (in_array($platformId, $skipPlatforms, true)
-                    || PlatformCards::where('platform_id', $platformId)->where('updated_at', '>=', $date)->exists())) {
-                    continue;
-                }
-                if ($delivery->schedule($card->id, Platform::ACTION_PUBLISH, $platformId)) {
-                    $skipPlatforms[] = $platformId;
-                }
-            }
+        if (!$this->schedulePlatforms($cards, Platform::ACTION_PUBLISH)) {
+            return Command::FAILURE;
         }
 
         /**
          * 紀錄結束時的時間戳記
          */
         $endCarbonTime = Carbon::now('Asia/Taipei');
-        $endCarbonString = $startCarbonTime->format('H:m:s');
+        $endCarbonString = $endCarbonTime->format('H:i:s');
 
         /**
          * 計算整個 Command 執行時間

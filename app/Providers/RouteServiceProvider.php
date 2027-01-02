@@ -76,13 +76,10 @@ class RouteServiceProvider extends ServiceProvider
             return Platform::onlyTrashed()->find($id);
         });
 
-        // To be able to restore a companie, since the default binding is a find and would result in a 404
-        Route::bind('companie', function ($companie) {
-            if (is_a($companie, Companies::class)) {
-                return Companies::uuid($companie->uuid)->first();
-            } else {
-                return Companies::uuid($companie)->first();
-            }
+        Route::bind('companie', function ($value) {
+            $uuid = $value instanceof Companies ? $value->uuid : $value;
+
+            return Companies::uuid($uuid)->first() ?? abort(404);
         });
 
         // To be able to restore a job, since the default binding is a find and would result in a 404

@@ -72,13 +72,16 @@
                     </div>
 
                     {{-- 圖片預覽 --}}
-                    <gallery-slideshow image-style="max-height: 360px; border-radius: 0px;" image-class="card-img-top"
-                        height="360" src="{{ $cards->getPicture() }}">
+                    <gallery-slideshow image-style="height: auto; max-height: 480px; border-radius: 0; object-fit: contain;" image-class="card-img-top"
+                        src="{{ $cards->getPicture() }}">
                     </gallery-slideshow>
 
                     {{-- 文章內容 --}}
                     <div class="card-body">
                         <pre class="card-text text-break">@include('frontend.social.cards.includes.text', ['text' => $cards->content])<br />更多精彩文章，盡在純靠北工程師。</pre>
+                        @if ($cards->adText() !== null)
+                            <aside v-pre class="text-break mb-3"><strong>廣告</strong> {{ $cards->adText() }}</aside>
+                        @endif
                         @auth
                             @if ($cards->isPublish())
                                 <report-button cid="{{ $cards->id }}"></report-button>
@@ -185,11 +188,12 @@
                                         @lang('Verify email or resend the verification link')
                                     </a>
                                 </p>
-                            @else
-                                <comments-reply name="{{ $logged_in_user->name }}" picture="{{ $logged_in_user->avatar }}"
-                                    cid="{{ $cards->id }}"></comments-reply>
                             @endguest
-                            <comments-list cid="{{ $cards->id }}" @auth can-report @endauth></comments-list>
+                            <comments-list cid="{{ $cards->id }}" @auth can-report @endauth
+                                @if ($logged_in_user?->canSubmitContent())
+                                    name="{{ $logged_in_user->name }}" picture="{{ $logged_in_user->avatar }}"
+                                @endif
+                            ></comments-list>
                         </div>
                     @endif
                 </div>

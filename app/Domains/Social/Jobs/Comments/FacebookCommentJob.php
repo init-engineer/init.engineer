@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -136,81 +137,82 @@ class FacebookCommentJob implements ShouldQueue
         /**
          * 整理 Comments 並判斷是否繼續遞迴去獲取接續的 Comments
          */
-        if (isset($responseBody['data'])) {
-            /**
-             * 判斷是否有更多留言，如果有的話就排下個 Job
-             */
-            if (isset($responseBody['paging']['next'])) {
-                $cursorsAfter = isset($responseBody['paging']['cursors']) ? $responseBody['paging']['cursors']['after'] : null;
-                dispatch(new FacebookCommentJob($this->platform, $this->platformCards, $this->userId, $this->postId, $this->accessToken, $cursorsAfter))->onQueue('lowest');
-            }
-
-            /**
-             * 根據 Comments 的資訊列來逐一檢查是否新增或更新的資料
-             */
-            foreach ($responseBody['data'] as $comment) {
-                /**
-                 * 判斷 Comment 是否已經存在
-                 */
-                if ($commentModel = $this->platformCards->card?->comments()
-                    ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $comment['id'])->first()) {
-                    /**
-                     * Comment 已經存在，檢查 message 是否有更新過，如果有更新過，就同步更新資料庫內的資料。
-                     */
-                    if ($commentModel->content != $comment['message']) {
-                        $commentModel->content = $comment['message'];
-                        $commentModel->save();
-                    }
-                } else {
-                    /**
-                     * Comment 並不存在，直接寫入一筆新的資料。
-                     */
-                    $commentService->store(array(
-                        'card_id' => $this->platformCards->card_id,
-                        'platform_id' => $this->platform->id,
-                        'platform_card_id' => $this->platformCards->id,
-                        'comment_id' => $comment['id'],
-                        'content' => $comment['message'] ?? null,
-                        'created_at' => $comment['created_time'],
-                    ));
-                }
-
-                /**
-                 * 判斷 Comment 是否有被 Reply
-                 */
-                if (isset($comment['comments'])) {
-                    foreach ($comment['comments']['data'] as $reply) {
-                        /**
-                         * 判斷 Reply 是否已經存在
-                         */
-                        if ($replyModel = $this->platformCards->card?->comments()
-                            ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $reply['id'])->first()) {
-                            /**
-                             * Reply 已經存在，檢查 message 是否有更新過，如果有更新過，就同步更新資料庫內的資料。
-                             */
-                            if ($replyModel->content != $reply['message']) {
-                                $replyModel->content = $reply['message'];
-                                $replyModel->save();
-                            }
-                        } else {
-                            /**
-                             * Reply 並不存在，直接寫入一筆新的資料。
-                             */
-                            $commentService->store(array(
-                                'card_id' => $this->platformCards->card_id,
-                                'platform_id' => $this->platform->id,
-                                'platform_card_id' => $this->platformCards->id,
-                                'comment_id' => $reply['id'],
-                                'content' => $reply['message'] ?? null,
-                                'reply' => $comment['id'],
-                                'created_at' => $reply['created_time'],
-                            ));
-                        }
-                    }
-                }
-            }
+        if (!$response->successful() || !is_array($responseBody['data'] ?? null)) {
+            return;
         }
 
-        return;
+        // Serialize overlapping pages for this link, after the network request.
+        $imported = DB::transaction(function () use ($responseBody, $commentService) {
+            if (DB::getDriverName() === 'sqlite') {
+                PlatformCards::whereKey($this->platformCards->id)->toBase()->update(['id' => DB::raw('id')]);
+            }
+            $link = PlatformCards::lockForUpdate()->find($this->platformCards->id);
+            if (!$link || !app(CardDelivery::class)->mayFetch($this->platform, $this->platformCards, Platform::TYPE_FACEBOOK)) {
+                return false;
+            }
+            $this->platformCards = $link;
+            $skipped = 0;
+            foreach ($responseBody['data'] as $comment) {
+                $replies = $comment['comments']['data'] ?? [];
+                if (!$this->import($commentService, $comment)) {
+                    ++$skipped;
+                    // An attachment-only update can still have replies to an existing root.
+                    if (!isset($comment['id']) || !$replies || !$this->platformCards->card->comments()
+                        ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $comment['id'])
+                        ->whereNull('reply')->exists()) {
+                        $skipped += count($replies);
+                        continue;
+                    }
+                }
+                foreach ($replies as $reply) {
+                    if (!$this->import($commentService, $reply, $comment['id'])) {
+                        ++$skipped;
+                    }
+                }
+            }
+            if ($skipped) {
+                activity('social comments - facebook')->performedOn($this->platformCards)
+                    ->log("Skipped $skipped comments without usable text or parent");
+            }
+
+            return true;
+        }, 3);
+
+        $after = $responseBody['paging']['cursors']['after'] ?? null;
+        if ($imported && isset($responseBody['paging']['next']) && is_string($after) && $after !== '' && $after !== $this->after) {
+            dispatch(new self($this->platform, $this->platformCards, $this->userId, $this->postId, $this->accessToken, $after))
+                ->onQueue('lowest');
+        }
+    }
+
+    private function import(CommentsService $service, array $row, ?string $parent = null): bool
+    {
+        if (!isset($row['id']) || !is_string($row['message'] ?? null) || trim($row['message']) === '') {
+            return false;
+        }
+
+        $existing = $this->platformCards->card->comments()->withTrashed()
+            ->where('platform_card_id', $this->platformCards->id)->where('comment_id', $row['id'])->first();
+        if ($existing) {
+            if ($existing->trashed() || $existing->reply !== $parent) {
+                return false;
+            }
+            if ($existing->content !== $row['message']) {
+                $existing->content = $row['message'];
+                $existing->save();
+            }
+        } else {
+            $service->store([
+                'card_id' => $this->platformCards->card_id,
+                'platform_id' => $this->platform->id,
+                'platform_card_id' => $this->platformCards->id,
+                'comment_id' => $row['id'],
+                'content' => $row['message'],
+                'reply' => $parent,
+                'created_at' => $row['created_time'] ?? now(),
+            ]);
+        }
+
+        return true;
     }
 }

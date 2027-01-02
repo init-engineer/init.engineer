@@ -13,8 +13,10 @@ async function operationName(url, body) {
     const read = key => body instanceof FormData ? body.get(key) : body[key];
     const file = read('picture');
     const session = document.head?.querySelector?.('meta[name="csrf-token"]')?.content;
+    const config = read('config');
     const fields = [
-        session, url, read('content'), read('comments'), read('reply'), read('name'), read('email'),
+        config?.theme ?? read('config[theme]'), config?.font ?? read('config[font]'),
+        session, url, read('content'), read('comments'), read('reply'), read('parent_id'), read('name'), read('email'),
         file ? await digest(await file.arrayBuffer()) : null,
     ];
     return 'posting:' + await digest(new TextEncoder().encode(JSON.stringify(fields))) + ':';

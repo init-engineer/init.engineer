@@ -8,6 +8,7 @@ use App\Exceptions\GeneralException;
 use App\Services\BaseService;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -57,77 +58,39 @@ class CompanieService extends BaseService
      */
     public function store(array $data = []): Companies
     {
-        DB::beginTransaction();
-
-        try {
-            $companie = $this->createCompanie([
-                'model_id' => $data['model_id'],
-                'name' => $data['name'],
-                'logo' => $data['logo'] ?? null,
-                'banner' => $data['banner'] ?? null,
-                'pictures' => $data['pictures'] ?? [],
-                'area' => $data['area'] ?? null,
-                'address' => $data['address'],
-                'scale' => $data['scale'] ?? null,
-                'tax' => $data['tax'] ?? null,
-                'capital' => $data['capital'] ?? null,
-                'email' => $data['email'],
-                'phone' => $data['phone'] ?? null,
-                'description' => $data['description'] ?? null,
-                'content' => $data['contents'] ?? [],
-                'active' => true,
-            ]);
-        } catch (Exception $e) {
-            DB::rollBack();
-
-            throw new GeneralException(__('There was a problem creating this companie. Please try again.'));
-        }
-
-        // event(new CompanieCreated($companie));
-
-        DB::commit();
-
-        return $companie;
+        return DB::transaction(fn () => $this->createCompanie([
+            'model_id' => $data['model_id'],
+            'name' => $data['name'],
+            'logo' => $data['logo'] ?? null,
+            'banner' => $data['banner'] ?? null,
+            'pictures' => $data['pictures'] ?? [],
+            'area' => $data['area'],
+            'address' => $data['address'],
+            'scale' => $data['scale'] ?? null,
+            'tax' => $data['tax'] ?? null,
+            'capital' => $data['capital'] ?? null,
+            'email' => $data['email'],
+            'phone' => $data['phone'] ?? null,
+            'description' => $data['description'] ?? null,
+            'content' => $data['contents'] ?? [],
+        ]));
     }
 
-    /**
-     * @param Companies $companie
-     * @param array $data
-     *
-     * @return Companies
-     * @throws \Throwable
-     */
     public function update(Companies $companie, array $data = []): Companies
     {
-        DB::beginTransaction();
-
-        try {
-            $companie->update([
-                'model_id' => $data['model_id'],
-                'name' => $data['name'],
-                'logo' => $data['logo'],
-                'banner' => $data['banner'],
-                'pictures' => $data['pictures'],
-                'area' => $data['area'],
-                'address' => $data['address'],
-                'scale' => $data['scale'],
-                'tax' => $data['tax'],
-                'capital' => $data['capital'],
-                'email' => $data['email'],
-                'phone' => $data['phone'],
-                'description' => $data['description'],
-                'content' => $data['content'],
-                'active' => true,
-            ]);
-        } catch (Exception $e) {
-            DB::rollBack();
-
-            throw new GeneralException(__('There was a problem updating this companie. Please try again.'));
+        $fields = Arr::only($data, ['name', 'area', 'address', 'scale', 'tax', 'capital', 'email', 'phone', 'description']);
+        if (array_key_exists('description', $fields)) {
+            $fields['description'] ??= '我們沒有任何簡介 :)';
+        }
+        if (isset($data['sections'])) {
+            $fields['content'] = array_column($data['sections'], 'body', 'title');
+        } elseif (isset($data['contents'])) {
+            $fields['content'] = $data['contents'];
         }
 
-        // event(new CompanieUpdated($companie));
-
-        DB::commit();
+        if (!$companie->update($fields)) {
+            throw new \RuntimeException('Company could not be updated.');
+        }
 
         return $companie;
     }
@@ -242,7 +205,7 @@ class CompanieService extends BaseService
      */
     protected function createCompanie(array $data = []): Companies
     {
-        return $this->model::create([
+        $company = $this->model::create([
             'model_type' => User::class,
             'model_id' => $data['model_id'],
             'name' => $data['name'],
@@ -261,6 +224,11 @@ class CompanieService extends BaseService
             'active' => $data['active'] ?? true,
             'blockade' => $data['blockade'] ?? false,
         ]);
+        if (!$company->exists) {
+            throw new \RuntimeException('Company could not be created.');
+        }
+
+        return $company;
     }
 
     /**

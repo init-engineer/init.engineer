@@ -37,7 +37,7 @@ class DeactivatedCompanieController extends Controller
      */
     public function update(Request $request, Companies $companie, $status)
     {
-        if ($request->user()->id !== $companie->model_id) {
+        if (!$companie->ownedBy($request->user()) || $companie->blockade) {
             return redirect()
                 ->route(homeRoute())
                 ->withFlashDanger(__('You do not have access to do that.'));

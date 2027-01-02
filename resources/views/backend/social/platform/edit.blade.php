@@ -16,6 +16,9 @@
             </x-slot>
 
             <x-slot name="body">
+                @if (!is_array($platform->config))
+                    <div class="alert alert-warning">舊設定無法確認原用途，已暫停外送。請確認設定與用途後再儲存。</div>
+                @endif
                 <div x-data="{type : '{{ $platform->type }}'}">
                     <div class="form-group row">
                         <label for="name" class="col-md-2 col-form-label">@lang('Name')</label>
@@ -26,13 +29,16 @@
                     </div><!--form-group-->
 
                     <div class="form-group row">
-                        <label for="action" class="col-md-2 col-form-label">@lang('Platform Name')</label>
+                        <label for="action" class="col-md-2 col-form-label">平台用途</label>
 
                         <div class="col-md-10">
                             <select name="action" class="form-control" required>
-                                <option value="{{ $model::ACTION_INACTION }}" {{ $platform->action === $model::ACTION_INACTION ? 'selected' : '' }}>@lang('Inaction')</option>
-                                <option value="{{ $model::ACTION_NOTIFICATION }}" {{ $platform->action === $model::ACTION_NOTIFICATION ? 'selected' : '' }}>@lang('Notification')</option>
-                                <option value="{{ $model::ACTION_PUBLISH }}" {{ $platform->action === $model::ACTION_PUBLISH ? 'selected' : '' }}>@lang('Publish')</option>
+                                @if (!is_array($platform->config))
+                                    <option value="" selected disabled>請確認用途</option>
+                                @endif
+                                <option value="{{ $model::ACTION_INACTION }}" {{ is_array($platform->config) && $platform->action === $model::ACTION_INACTION ? 'selected' : '' }}>@lang('Inaction')</option>
+                                <option value="{{ $model::ACTION_NOTIFICATION }}" {{ is_array($platform->config) && $platform->action === $model::ACTION_NOTIFICATION ? 'selected' : '' }}>@lang('Notification')</option>
+                                <option value="{{ $model::ACTION_PUBLISH }}" {{ is_array($platform->config) && $platform->action === $model::ACTION_PUBLISH ? 'selected' : '' }}>@lang('Publish')</option>
                             </select>
                         </div>
                     </div><!--form-group-->

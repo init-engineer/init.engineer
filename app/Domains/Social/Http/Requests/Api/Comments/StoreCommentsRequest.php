@@ -28,6 +28,7 @@ class StoreCommentsRequest extends FormRequest
     {
         return [
             'comments' => ['required', 'string', 'min:6', 'max:4096'],
+            'parent_id' => ['sometimes', 'required', 'integer', 'regex:/^[1-9][0-9]*$/D', 'prohibits:reply'],
             'reply' => ['nullable', 'string', 'max:255'],
         ];
     }

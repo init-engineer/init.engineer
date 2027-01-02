@@ -89,6 +89,57 @@ class SocialPublicationVerificationTest extends TestCase
         Notification::assertSentToTimes($this->card, PublishNotification::class, 1);
     }
 
+    public function test_quiet_hours_defer_review_without_failing_the_command(): void
+    {
+        $this->preparePassingReview();
+        $this->travelTo(now()->setTime(21, 0));
+        $this->assertReviewDeferred();
+        $this->travelTo(now()->addDay()->setTime(9, 59, 59));
+        $this->assertReviewDeferred();
+
+        $this->travel(1)->second();
+        $this->runCommand('social:reviews-publish');
+        $this->assertTrue($this->card->fresh()->isActive());
+        Notification::assertSentToTimes($this->card, PublishNotification::class, 1);
+        Queue::assertPushed(FacebookPublishJob::class, 1);
+    }
+
+    public function test_recent_publication_defers_review_through_the_full_cooldown_without_failing(): void
+    {
+        $this->preparePassingReview();
+        Cards::create([
+            'model_type' => User::class, 'model_id' => $this->author->id,
+            'content' => 'Recently approved', 'active' => true,
+        ]);
+        $this->travel(120)->minutes();
+        $this->assertReviewDeferred();
+
+        $this->travel(1)->second();
+        $this->runCommand('social:reviews-publish');
+        $this->runCommand('social:reviews-publish');
+        $this->assertTrue($this->card->fresh()->isActive());
+        $this->assertSame(10, $this->card->reviews()->count());
+        Notification::assertSentToTimes($this->card, PublishNotification::class, 1);
+        Queue::assertPushed(FacebookPublishJob::class, 1);
+    }
+
+    private function preparePassingReview(): void
+    {
+        $this->platform(Platform::ACTION_PUBLISH);
+        $this->author->markEmailAsVerified();
+        foreach (User::factory()->user()->count(10)->create() as $voter) {
+            $this->card->reviews()->create(['model_type' => User::class, 'model_id' => $voter->id, 'point' => 1]);
+        }
+    }
+
+    private function assertReviewDeferred(): void
+    {
+        $this->runCommand('social:reviews-publish');
+        $this->assertFalse($this->card->fresh()->isActive());
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
     public function test_scheduled_notification_and_republication_skip_unverified_authors(): void
     {
         $this->card->update(['active' => true]);

@@ -20,11 +20,12 @@
                     <label for="type" class="col-md-2 col-form-label">@lang('Type')</label>
 
                     <div class="col-md-10">
-                        <select name="type" class="form-control" required>
-                            <option value="{{ $model::TYPE_ALL }}" {{ $ads->type === $model::TYPE_ALL ? 'selected' : '' }}>@lang('Draw All')</option>
-                            <option value="{{ $model::TYPE_BANNER }}" {{ $ads->type === $model::TYPE_BANNER ? 'selected' : '' }}>@lang('Draw Banner')</option>
-                            <option value="{{ $model::TYPE_CONTENT }}" {{ $ads->type === $model::TYPE_CONTENT ? 'selected' : '' }}>@lang('Draw Content')</option>
+                        <select name="type" id="type" class="form-control" required>
+                            <option value="{{ $model::TYPE_ALL }}" @selected(old('type', $ads->type) === $model::TYPE_ALL)>@lang('Draw All')</option>
+                            <option value="{{ $model::TYPE_BANNER }}" @selected(old('type', $ads->type) === $model::TYPE_BANNER)>@lang('Draw Banner')</option>
+                            <option value="{{ $model::TYPE_CONTENT }}" @selected(old('type', $ads->type) === $model::TYPE_CONTENT)>@lang('Draw Content')</option>
                         </select>
+                        <small class="form-text text-muted">渲染內文需填寫內容，渲染橫幅需提供 960 × 240 圖片。選擇「渲染全部」時請提供兩者。</small>
                     </div>
                 </div><!--form-group-->
 
@@ -32,10 +33,10 @@
                     <label for="author" class="col-md-2 col-form-label">@lang('Author')</label>
 
                     <div class="col-md-10">
-                        <a href="{{ route('admin.auth.user.show', ['user' => $ads->model]) }}">
-                            <img src="{{ $ads->model->avatar }}" class="img-fluid rounded user-profile-image">
-                            <div class="m-2" style="display: inline; position: absolute;">
-                                <strong style="font-weight: 600; font-size: 24px; color: #597a96; display: inherit;">{{ $ads->model->name }}</strong>
+                        <a class="d-flex align-items-center text-break" href="{{ route('admin.auth.user.show', ['user' => $ads->model]) }}">
+                            <img src="{{ $ads->model->avatar }}" class="rounded user-profile-image" width="48" height="48" alt="">
+                            <div class="m-2" style="min-width: 0;">
+                                <strong style="font-weight: 600; font-size: 24px; color: #597a96; display: block;">{{ $ads->model->name }}</strong>
                                 <span style="font-size: 16px; font-weight: 400; color: #aab8c2;">{{ $ads->model->email }}</span>
                             </div>
                         </a>
@@ -46,7 +47,7 @@
                     <label for="name" class="col-md-2 col-form-label">@lang('Name')</label>
 
                     <div class="col-md-10">
-                        <input type="text" name="name" class="form-control" placeholder="{{ __('Name') }}" value="{{ old('name') ?? $ads->name }}" maxlength="255" required />
+                        <input type="text" name="name" class="form-control" placeholder="{{ __('Name') }}" value="{{ old('name') ?? $ads->name }}" maxlength="191" required />
                     </div>
                 </div><!--form-group-->
 
@@ -54,7 +55,7 @@
                     <label for="content" class="col-md-2 col-form-label">@lang('Content')</label>
 
                     <div class="col-md-10">
-                        <textarea class="form-control" name="content" id="content" rows="3" placeholder="{{ __('Content') }}" maxlength="1024" required>{{ old('content') ?? $ads->content }}</textarea>
+                        <textarea class="form-control" name="content" id="content" rows="3" placeholder="{{ __('Content') }}" maxlength="1024">{{ old('content') ?? $ads->content }}</textarea>
                     </div>
                 </div><!--form-group-->
 
@@ -63,7 +64,7 @@
 
                     <div class="col-md-10">
                         <img src="{{ $ads->getPicture() }}" class="img-fluid rounded mb-2" style="max-width: 100%;" alt="{{ old('name') ?? $ads->name }}" />
-                        <input type="file" name="ads_banner" class="form-control" placeholder="{{ __('Ads Banner') }}" value="{{ old('ads_banner') }}" />
+                        <input type="file" id="ads_banner" name="ads_banner" class="form-control" placeholder="{{ __('Ads Banner') }}" accept="image/png,image/jpeg,image/gif,image/webp" />
                     </div>
                 </div><!--form-group-->
 
@@ -79,7 +80,7 @@
                     <label for="starts_at" class="col-md-2 col-form-label">@lang('Starts At')</label>
 
                     <div class="col-md-10">
-                        <input type="date" name="starts_at" class="form-control" placeholder="{{ __('Starts At') }}" value="{{ old('starts_at') ?? $ads->starts_at->toDateString() }}" />
+                        <input type="date" name="starts_at" class="form-control" placeholder="{{ __('Starts At') }}" value="{{ old('starts_at') ?? $ads->starts_at?->toDateString() }}" />
                     </div>
                 </div><!--form-group-->
 
@@ -87,7 +88,7 @@
                     <label for="ends_at" class="col-md-2 col-form-label">@lang('Ends At')</label>
 
                     <div class="col-md-10">
-                        <input type="date" name="ends_at" class="form-control" placeholder="{{ __('Ends At') }}" value="{{ old('ends_at') ?? $ads->ends_at->toDateString() }}" />
+                        <input type="date" name="ends_at" class="form-control" placeholder="{{ __('Ends At') }}" value="{{ old('ends_at') ?? $ads->ends_at?->toDateString() }}" />
                     </div>
                 </div><!--form-group-->
 

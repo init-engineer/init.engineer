@@ -85,7 +85,7 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
         /**
          * 開始執行通知
          */
-        $client = Http::withMiddleware($middleware)
+        $client = Http::withoutRedirecting()->withMiddleware($middleware)
             ->withOptions([
                 'base_uri' => 'https://www.plurk.com',
                 'auth' => 'oauth',
@@ -95,13 +95,16 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
          * 先將圖片透過 multipart/form-data 的方式上傳到 Plurk
          */
         $pictureArray = explode('/', $this->cards->getPicture());
-        if (!$this->ready()) {
+        // Reserve before the first remote write. A lost upload response must not
+        // cause another upload on queue retry or the next scheduled catch-up.
+        $picture = Storage::disk('local')->get($this->cards->pictureStoragePath());
+        if (!$this->ready(claim: true)) {
             return;
         }
         $pictureResponse = $client->asMultipart()->post('/APP/Timeline/uploadPicture', [
             [
                 'name' => 'image',
-                'contents' => Storage::disk('local')->get($this->cards->pictureStoragePath()),
+                'contents' => $picture,
                 'filename' => array_pop($pictureArray),
             ],
         ]);
@@ -112,12 +115,15 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
         activity('social cards - plurk publish - picture')
             ->performedOn($this->cards)
             ->log('HTTP ' . $pictureResponse->status());
+        if (!$this->accepted($pictureResponse, 'full')) {
+            return;
+        }
 
         /**
          * 整理文章通知的內容
          */
         $content = $contentFluent->reset()
-            ->image($pictureResponse['full'])
+            ->image($pictureResponse->json('full'))
             ->header($this->cards->id)
             ->hr()
             ->body(Str::limit($this->cards->content, 300, ' ...'))
@@ -126,7 +132,7 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
         /**
          * 將圖片拼到噗文當中發表出去
          */
-        if (!$this->ready(claim: true)) {
+        if (!$this->ready(afterUpload: true)) {
             return;
         }
         $plurkResponse = $client->post('/APP/Timeline/plurkAdd', [
@@ -142,6 +148,10 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
             ->performedOn($this->cards)
             ->log('HTTP ' . $plurkResponse->status());
 
+        if (!$this->accepted($plurkResponse, 'plurk_id')) {
+            return;
+        }
+
         /**
          * 建立 PlatformCards 紀錄
          */
@@ -155,6 +165,8 @@ class PlurkPublishJob implements ShouldQueue, ShouldBeUnique
             ),
             'card_id' => $this->cards->id,
         ]);
+
+        $this->delivery()->sent();
 
         /**
          * 紀錄 PlatformCards

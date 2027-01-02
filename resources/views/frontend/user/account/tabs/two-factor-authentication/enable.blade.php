@@ -2,8 +2,15 @@
 
 @section('title', __('Enable Two Factor Authentication'))
 
+@push('after-styles')
+    <style>
+        .two-factor-setup { overflow-wrap: anywhere; }
+        .two-factor-setup svg { max-width: 100%; height: auto; }
+    </style>
+@endpush
+
 @section('content')
-    <div class="container py-4">
+    <div style="min-width: 0" class="container py-4">
         <div class="row justify-content-center">
             <div class="col-md-8">
                 <x-frontend.card>
@@ -22,7 +29,7 @@
                             </div><!--col-->
 
                             <div class="col-xl-8">
-                                <div class="text-center">
+                                <div class="text-center two-factor-setup">
                                     {!! $qrCode !!}
 
                                     <p class="text-monospace">

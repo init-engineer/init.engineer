@@ -3,28 +3,26 @@
 namespace App\Domains\Companie\Http\Controllers\Api;
 
 use App\Domains\Companie\Http\Requests\Api\StoreJobRequest;
+use App\Domains\Companie\Models\Companies;
+use App\Domains\Companie\Services\CompanieJobService;
 use App\Http\Controllers\Controller;
 
-/**
- * Class JobsController.
- */
 class JobsController extends Controller
 {
-    /**
-     * JobsController constructor.
-     */
-    public function __construct()
+    public function store(StoreJobRequest $request, CompanieJobService $service)
     {
-        // Code ...
-    }
+        $data = $request->validated();
+        $company = Companies::find($data['companie_id']) ?? abort(404);
+        abort_unless($company->ownedBy($request->user()) && $company->active && !$company->blockade, 403);
 
-    /**
-     * @param StoreJobRequest $request
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function store(StoreJobRequest $request)
-    {
-        // Code ...
+        $data['model_id'] = $request->user()->id;
+        $job = $service->store($data);
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $job->only('uuid', 'name', 'type', 'content', 'pay')], 201);
+        }
+
+        return redirect()->route('frontend.companie.jobs.index', $company->uuid)
+            ->withFlashSuccess('職缺草稿已儲存。');
     }
 }

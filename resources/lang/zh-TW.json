@@ -240,6 +240,9 @@
 
         "Init.Engineer Companie": "公司管理",
             "Companie Create": "建立公司資訊",
+            "Companie Jobs": "管理職缺",
+            "Companie Jobs Create": "新增職缺",
+            "The companie was successfully updated.": "公司資訊已更新。",
             "Companie Update - :name": "更新公司資訊 - :name",
             "Companie Viewer - :name": "查看公司資訊 - :name",
 

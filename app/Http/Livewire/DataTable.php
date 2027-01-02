@@ -48,6 +48,14 @@ abstract class DataTable extends Component
         return is_string($value) && isset($this->filters()[$key][1][$value]) ? $value : null;
     }
 
+    protected function applySearch(Builder $query): void
+    {
+        $term = $this->getFilter('search');
+        if ($term !== '') {
+            $query->search($term);
+        }
+    }
+
     public function updated($name): void
     {
         if (in_array(explode('.', $name)[0], ['search', 'selected', 'perPage'], true)) {

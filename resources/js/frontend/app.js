@@ -17,9 +17,7 @@ const components = {
     'publish-picture': defineAsyncComponent(() => import(/* webpackChunkName: 'publish-picture' */ './components/social/PublishPicture.vue')),
     'card-tag-list': defineAsyncComponent(() => import(/* webpackChunkName: 'card-tag-list' */ './components/social/CardTagList.vue')),
     'comments-list': defineAsyncComponent(() => import(/* webpackChunkName: 'comments-list' */ './components/social/CommentsList.vue')),
-    'comments-reply': defineAsyncComponent(() => import(/* webpackChunkName: 'comments-reply' */ './components/social/CommentsReply.vue')),
     'gallery-slideshow': defineAsyncComponent(() => import(/* webpackChunkName: 'gallery-slideshow' */ './components/social/GallerySlideshow.vue')),
-    'admin-review-button': defineAsyncComponent(() => import(/* webpackChunkName: 'admin-review-button' */ './components/social/AdminReviewButton.vue')),
     'review-button': defineAsyncComponent(() => import(/* webpackChunkName: 'review-button' */ './components/social/ReviewButton.vue')),
 };
 const selector = Object.keys(components).join(',');
@@ -37,7 +35,7 @@ function mountComponent(el) {
     for (const key of ['src', 'name', 'picture', 'image-class', 'image-style']) {
         if (el.hasAttribute(key)) props[key] = el.getAttribute(key);
     }
-    for (const key of ['cid', 'width', 'height']) {
+    for (const key of ['cid', 'width', 'height', 'point', 'yes', 'no']) {
         if (el.hasAttribute(key)) props[key] = Number(el.getAttribute(key));
     }
     const app = createApp(components[el.localName], props);

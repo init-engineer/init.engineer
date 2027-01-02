@@ -45,7 +45,7 @@ class SocialPlatformTable extends DataTable
         }
 
         return $query
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
             ->when($this->getFilter('action'), fn ($query, $value) => $query->where('action', $value))
             ->when($this->getFilter('active'), fn ($query, $active) => $query->where('active', $active === 'yes'));

@@ -26,7 +26,7 @@
                     </div><!--form-group-->
 
                     <div class="form-group row">
-                        <label for="action" class="col-md-2 col-form-label">@lang('Platform Name')</label>
+                        <label for="action" class="col-md-2 col-form-label">平台用途</label>
 
                         <div class="col-md-10">
                             <select name="action" class="form-control" required>

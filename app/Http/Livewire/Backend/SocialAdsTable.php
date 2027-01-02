@@ -30,7 +30,7 @@ class SocialAdsTable extends DataTable
         }
 
         return $query
-            ->when($this->getFilter('search'), fn ($query, $term) => $query->search($term))
+            ->tap($this->applySearch(...))
             ->when($this->getFilter('type'), fn ($query, $type) => $query->where('type', $type))
             ->when($this->getFilter('render'), fn ($query, $value) => $query->where('render', $value === 'yes'))
             ->when($this->getFilter('payment'), fn ($query, $value) => $query->where('payment', $value === 'yes'))

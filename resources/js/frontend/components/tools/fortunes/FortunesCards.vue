@@ -47,12 +47,13 @@ export default {
         高度: 1440,
         背景顏色: "#faf3dd",
         文字顏色: "#252422",
-        字型: "kaiu",
+        字型: "FortuneKai, DFKai-SB, BiauKai, serif",
       },
       籤運: null,
     };
   },
-  mounted() {
+  async mounted() {
+    await document.fonts?.load("36px FortuneKai").catch(() => {});
     axios
       .get("/json/fortunes.json")
       .then((response) => {

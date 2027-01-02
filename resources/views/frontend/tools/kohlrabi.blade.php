@@ -6,7 +6,7 @@
 @section('meta_imagess', asset('img/frontend/banner/turnips-computer.png'))
 
 @section('content')
-    <div class="container-fluid">
+    <div style="min-width: 0" class="container-fluid">
         <div class="card">
             <div class="card-header">
                 <h1 class="text-center w-100 my-2"><span>大頭菜計算機，計算你的大頭菜</span></h1>

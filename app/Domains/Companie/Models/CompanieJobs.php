@@ -4,7 +4,6 @@ namespace App\Domains\Companie\Models;
 
 use App\Domains\Companie\Models\Traits\Method\CompanieJobsMethod;
 use App\Domains\Companie\Models\Traits\Relationship\CompanieJobsRelationship;
-use App\Models\Traits\Picture;
 use App\Models\Traits\Uuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -17,7 +16,6 @@ class CompanieJobs extends Model
     use SoftDeletes,
         CompanieJobsMethod,
         CompanieJobsRelationship,
-        Picture,
         Uuid;
 
     /**
@@ -47,6 +45,13 @@ class CompanieJobs extends Model
      * @var string
      */
     public const JOB_INTERNSHIP = 'Internship';
+
+    public const TYPES = [
+        self::JOB_FULL_TIME => '全職',
+        self::JOB_PART_TIME => '兼職',
+        self::JOB_DISPATCHED => '派遣',
+        self::JOB_INTERNSHIP => '實習',
+    ];
 
     /**
      * The table associated with the model.

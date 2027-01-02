@@ -76,9 +76,15 @@ class PlatformController extends Controller
      */
     public function edit(EditPlatformRequest $request, Platform $platform)
     {
+        // Old creates discarded the selected action. Decode only for explicit admin review.
+        $config = $platform->config;
+        if (is_string($config)) {
+            $config = json_decode($config, true);
+        }
+
         return view('backend.social.platform.edit')
             ->with('platform', $platform)
-            ->with('config', $platform->config);
+            ->with('config', is_array($config) ? array_filter($config, 'is_scalar') : []);
     }
 
     /**

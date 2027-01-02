@@ -14,12 +14,13 @@ final readonly class PostingAttempt
         public ?int $subjectId = null,
         public ?string $reply = null,
         public ?string $imageDigest = null,
+        private ?array $style = null,
     ) {
     }
 
-    public static function post(string $text, ?string $imageDigest = null, ?int $editId = null): self
+    public static function post(string $text, ?string $imageDigest = null, ?int $editId = null, ?array $style = null): self
     {
-        return new self('post', $text, $editId, $editId, imageDigest: $imageDigest);
+        return new self('post', $text, $editId, $editId, imageDigest: $imageDigest, style: $style);
     }
 
     public static function comment(string $text, int $cardId, ?string $reply = null, ?int $editId = null): self
@@ -36,8 +37,14 @@ final readonly class PostingAttempt
     {
         $text = $normalize ? trim(preg_replace('/[\p{Z}\s\p{Cf}]+/u', ' ', $this->text)) : $this->text;
 
-        return hash_hmac('sha256', json_encode([
+        $fields = [
             $this->kind, $this->cardId, $this->subjectId, $this->reply, $this->imageDigest, $text,
-        ], JSON_THROW_ON_ERROR), $key);
+        ];
+        // Style identifies an exact receipt, never a normalized duplicate or promotion.
+        if (!$normalize && $this->style !== null) {
+            $fields[] = [$this->style['theme'], $this->style['font']];
+        }
+
+        return hash_hmac('sha256', json_encode($fields, JSON_THROW_ON_ERROR), $key);
     }
 }

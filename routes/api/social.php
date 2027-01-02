@@ -115,7 +115,7 @@ Route::group([
                 /**
                  * 封鎖指定文章
                  */
-                Route::post('/blockade', [BlockadeController::class, 'cards'])->name('blockade');
+                Route::post('/blockade', [BlockadeController::class, 'unsupported'])->name('blockade');
             });
         });
     });
@@ -145,7 +145,7 @@ Route::group([
                 /**
                  * 封鎖指定留言
                  */
-                Route::post('/blockade', [BlockadeController::class, 'comment'])->name('blockade');
+                Route::post('/blockade', [BlockadeController::class, 'unsupported'])->name('blockade');
             });
         });
     });

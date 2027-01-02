@@ -230,7 +230,7 @@
           id="companie_description"
           class="form-control"
           rows="4"
-          maxlength="2000"
+          maxlength="191"
           v-model="description"
           placeholder="公司簡介的內容 ..."
         ></textarea>
@@ -261,8 +261,8 @@
           class="form-control"
           placeholder="..."
           v-model="content.key"
-          :for="content.key"
-          :id="content.key"
+          aria-label="區塊標題"
+          maxlength="191"
         />
         <button
           type="button"
@@ -279,7 +279,7 @@
           rows="4"
           maxlength="2000"
           v-model="content.value"
-          :id="content.key"
+          :aria-label="content.key || '區塊內容'"
           :placeholder="content.key + '的內容 ...'"
         ></textarea>
       </div>
@@ -292,6 +292,7 @@
         <button
           type="button"
           class="btn btn-lg btn-primary"
+          :disabled="contents.length >= 10"
           @click="createContent()"
         >
           新增其他區塊
@@ -336,7 +337,7 @@
     <!-- 相關圖片 -->
     <div class="form-group row">
       <label
-        for="companie_picture"
+        :for="pictures.length ? 'companie_picture_0' : null"
         class="col-sm-2 col-form-label text-md-right"
         >相關圖片</label
       >
@@ -379,6 +380,7 @@
         <button
           type="button"
           class="btn btn-lg btn-primary"
+          :disabled="pictures.length >= 10"
           @click="createPicture()"
         >
           新增其他相關圖片
@@ -398,6 +400,7 @@
         <button
           type="button"
           class="btn btn-lg btn-block btn-info mt-2"
+          :disabled="status !== null"
           @click="createCompanie()"
         >
           <div v-if="status === null">新增公司</div>
@@ -498,6 +501,7 @@ export default {
      * @return void
      */
     changeLogo(event) {
+      this.logo = null;
       if (event.target.files && event.target.files[0]) {
         let uploaded = event.target.files[0];
         if (
@@ -522,6 +526,7 @@ export default {
      * @return void
      */
     changeBanner(event) {
+      this.banner = null;
       if (event.target.files && event.target.files[0]) {
         let uploaded = event.target.files[0];
         if (
@@ -547,6 +552,7 @@ export default {
      * @return void
      */
     changePicture(event, index) {
+      this.pictures[index] = null;
       if (event.target.files && event.target.files[0]) {
         let uploaded = event.target.files[0];
         if (this.checkImage(event.target, uploaded)) {
@@ -606,6 +612,9 @@ export default {
                 `圖片尺寸必須為<p><strong>高度(Height) ${limit.height} × 寬度(Width) ${limit.width}</strong></p>您所上傳的圖片為<p><strong>高度(Height) ${img.height} × 寬度(Width) ${img.width}</strong></p>建議您重新檢查一下圖片，再來重新上傳。`,
                 "error"
               );
+              const field = target.id === "companie_logo" ? "logo" : "banner";
+              if (this[field] !== file) return;
+              this[field] = null;
               target.value = null;
 
               return false;
@@ -674,6 +683,12 @@ export default {
         return;
       }
 
+      const titles = this.contents.map(({ key }) => key?.trim());
+      if (titles.some((title) => !title || /[\[\]]/.test(title)) || new Set(titles).size !== titles.length) {
+        Swal.fire("請確認區塊標題", "請填寫不重複的標題，並移除中括號。", "error");
+        return;
+      }
+
       this.status = "create";
 
       /**
@@ -710,7 +725,7 @@ export default {
 
       if (this.contents !== null) {
         this.contents.forEach((element) => {
-          data.append("contents[" + element.key + "]", element.value);
+          data.append("contents[" + element.key.trim() + "]", element.value ?? "");
         });
       }
 
@@ -754,19 +769,18 @@ export default {
         },
       })
         .then(function (response) {
-          self.status = null;
+          if (response.status !== 201 || !response.data?.data?.uuid) throw new Error();
           document.location.href = `/companie/${response.data.data.uuid}`;
         })
         .catch(function (error) {
-          /**
-           * 處理不明的例外錯誤
-           */
           self.status = null;
-          Swal.fire(
-            "噢噗！怪怪的？",
-            '新增公司時發生了一些錯誤，可以的話，把這項問題拿到<a href="https://github.com/init-engineer/init.engineer"> GitHub repo </a>發個 issue 給我，謝謝你 m(_ _)m',
-            "error"
-          );
+          const result = error.response?.data;
+          const detail = Object.values(result?.errors ?? {}).flat().join("\n");
+          Swal.fire({
+            title: "無法新增公司",
+            text: detail || (error.response?.status === 403 && result?.message) || "請確認登入狀態與公司資料後再試。",
+            icon: "error",
+          });
         });
     },
   },

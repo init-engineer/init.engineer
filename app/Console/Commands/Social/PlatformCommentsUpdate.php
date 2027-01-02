@@ -2,12 +2,8 @@
 
 namespace App\Console\Commands\Social;
 
-use App\Domains\Social\Jobs\Comments\DiscordCommentsJob;
 use App\Domains\Social\Jobs\Comments\FacebookCommentsJob;
 use App\Domains\Social\Jobs\Comments\PlurkCommentsJob;
-use App\Domains\Social\Jobs\Comments\TelegramCommentsJob;
-use App\Domains\Social\Jobs\Comments\TumblrCommentsJob;
-use App\Domains\Social\Jobs\Comments\TwitterCommentsJob;
 use App\Domains\Social\Models\Cards;
 use App\Domains\Social\Models\Platform;
 use App\Domains\Social\Services\CardDelivery;
@@ -76,8 +72,10 @@ class PlatformCommentsUpdate extends Command
          * 抓出該次需要更新 Comments 的列表
          */
         $indexCache = Cache::get($this->signature . ':index', 1);
-        $indexFirst = Cards::orderBy('id', 'desc')->pluck('id')->first();
-        $indexList = Cards::where('id', '>=', $indexCache)->pluck('id')->take($this->rowSize)->all();
+        $indexList = Cards::where('id', '>=', $indexCache)->orderBy('id')->limit($this->rowSize)->pluck('id')->all();
+        if (!$indexList) {
+            $indexList = Cards::orderBy('id')->limit($this->rowSize)->pluck('id')->all();
+        }
         foreach ($indexList as $index) {
             $cards = app(CardDelivery::class)->eligible($index, Platform::ACTION_PUBLISH);
             if (!$cards) {
@@ -89,50 +87,19 @@ class PlatformCommentsUpdate extends Command
                     || $platform->action !== Platform::ACTION_PUBLISH) {
                     continue;
                 }
-                /**
-                 * 針對 Platform 去推送不同的 Jobs 更新
-                 */
-                switch ($platformCard->platform_type) {
-                    case Platform::TYPE_LOCAL:
-                        // Do nothing.
-                        break;
-
-                    case Platform::TYPE_FACEBOOK:
-                        dispatch(new FacebookCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
-
-                    case Platform::TYPE_TWITTER:
-                        dispatch(new TwitterCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
-
-                    case Platform::TYPE_PLURK:
-                        dispatch(new PlurkCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
-
-                    case Platform::TYPE_TUMBLR:
-                        dispatch(new TumblrCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
-
-                    case Platform::TYPE_DISCORD:
-                        dispatch(new DiscordCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
-
-                    case Platform::TYPE_TELEGRAM:
-                        dispatch(new TelegramCommentsJob($platformCard->platform, $platformCard))->onQueue('lowest');
-                        break;
+                $job = match ($platformCard->platform_type) {
+                    Platform::TYPE_FACEBOOK => FacebookCommentsJob::class,
+                    Platform::TYPE_PLURK => PlurkCommentsJob::class,
+                    default => null,
+                };
+                if ($job && is_array($platform->config)) {
+                    dispatch(new $job($platform, $platformCard))->onQueue('lowest');
                 }
             }
         }
 
-        /**
-         * 更新 Cache index 的值
-         */
-        if (($indexCache + $this->rowSize) >= $indexFirst) {
-            $indexNext = 1;
-        } else {
-            $indexNext = Cards::where('id', '>', end($indexList))->pluck('id')->first();
-        }
-        Cache::set($this->signature . ':index', $indexNext);
+        $next = $indexList ? Cards::where('id', '>', end($indexList))->min('id') : null;
+        Cache::put($this->signature . ':index', $next ?? Cards::min('id') ?? 1);
 
         return Command::SUCCESS;
     }
