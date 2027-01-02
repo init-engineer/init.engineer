@@ -34,7 +34,7 @@ trait ChecksPublication
     }
 
     /** Rehydrate through scoped queries even when SerializesModels already ran. */
-    private function ready(bool $start = false, bool $claim = false): bool
+    private function ready(bool $start = false, bool $claim = false, bool $afterUpload = false): bool
     {
         $delivery = app(CardDelivery::class);
         $platform = Platform::active()->find($this->platform->id);
@@ -42,7 +42,11 @@ trait ChecksPublication
             return false;
         }
         $card = $delivery->eligible($this->cards->id, $this->purpose);
-        if (!$card || (int) $card->model_id !== $this->author || !(new PostDelivery($card, $platform))->available()) {
+        if (!$card || (int) $card->model_id !== $this->author) {
+            return false;
+        }
+        $post = new PostDelivery($card, $platform);
+        if ($afterUpload ? !$post->uploadPending() : !$post->available()) {
             return false;
         }
 
@@ -82,13 +86,18 @@ trait ChecksPublication
         if ($response->successful() && $valid && $response->json('ok', true) === true && !$response->json('error_code')
             && !$response->json('error') && !$response->json('errors')
             && ($key !== 'post_id' || preg_match('/^[^_]+_[^_]+$/D', (string) $value))
-            && ($key !== 'plurk_id' || ctype_digit((string) $value))) {
+            && ($key !== 'full' || (is_string($value) && filter_var($value, FILTER_VALIDATE_URL)
+                && in_array(strtolower(parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)))
+            && ($key !== 'plurk_id' || preg_match('/^[1-9][0-9]*$/D', (string) $value))) {
             return true;
         }
 
         if (!$preparation || $this->ready(claim: true)) {
-            $delay = $this->delivery()->failure($response, $preparation, $value !== null || $response->json('ok') === true
-                || ($response->json('error_code') !== null && (int) $response->json('error_code') !== $response->status()));
+            $conflicting = $value !== null || $response->json('ok') === true
+                || ($response->json('error_code') !== null && (int) $response->json('error_code') !== $response->status());
+            // After plurkAdd the image was already uploaded. We do not persist its URL
+            // and cannot safely restart the entire job, even for a rejected post.
+            $delay = $this->delivery()->failure($response, $preparation, $conflicting, canRestart: $key !== 'plurk_id');
             if ($this->job && !($this->job instanceof \Illuminate\Queue\Jobs\SyncJob)) {
                 if ($delay !== null) {
                     $this->release($delay);

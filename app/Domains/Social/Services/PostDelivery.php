@@ -37,6 +37,13 @@ final class PostDelivery
         ]), config('app.key'));
     }
 
+    /** Only the Plurk invocation that acquired the claim may continue after uploading. */
+    public function uploadPending(): bool
+    {
+        return ! PlatformCards::withTrashed()->where($this->key())->exists()
+            && $this->claim()->where('status', 'unknown')->where('revision', $this->revision())->exists();
+    }
+
     public function available(): bool
     {
         if (! is_array($this->platform->config) || PlatformCards::withTrashed()->where($this->key())->exists()) {
@@ -86,12 +93,12 @@ final class PostDelivery
     }
 
     /** Persist only a classification and numeric metadata, never provider payloads or URLs. */
-    public function failure(Response $response, bool $preparation, bool $conflicting): ?int
+    public function failure(Response $response, bool $preparation, bool $conflicting, bool $canRestart = true): ?int
     {
         $code = $response->status();
         $rejected = $preparation || (! $conflicting && in_array($code, [400, 401, 403, 404, 413, 422, 429], true));
         $delay = null;
-        if ($rejected && ! $conflicting && $code === 429 && $this->claim()->value('attempts') < self::MAX_ATTEMPTS) {
+        if ($canRestart && $rejected && ! $conflicting && $code === 429 && $this->claim()->value('attempts') < self::MAX_ATTEMPTS) {
             $delay = $this->retryDelay($response);
         }
 

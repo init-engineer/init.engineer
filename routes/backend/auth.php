@@ -8,6 +8,7 @@ use App\Domains\Auth\Http\Controllers\Backend\User\UserPasswordController;
 use App\Domains\Auth\Http\Controllers\Backend\User\UserSessionController;
 use App\Domains\Auth\Models\Role;
 use App\Domains\Auth\Models\User;
+use Illuminate\Support\Str;
 use Tabuna\Breadcrumbs\Trail;
 
 /**
@@ -107,8 +108,10 @@ Route::group([
                         'admin.access.user.list',
                     ]))
                     ->breadcrumbs(function (Trail $trail, User $user) {
+                        $title = Str::trim((string) $user->name) === '' ? __('User') : $user->name;
+
                         $trail->parent('admin.auth.user.index')
-                            ->push($user->name, route('admin.auth.user.show', $user));
+                            ->push($title, route('admin.auth.user.show', $user));
                     });
 
                 Route::patch('mark/{status}', [DeactivatedUserController::class, 'update'])

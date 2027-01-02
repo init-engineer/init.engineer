@@ -52,14 +52,20 @@ final class CardDelivery
 
     public function schedule(int $cardId, string $action, ?int $platformId = null): bool
     {
+        return in_array(PlatformDispatch::Accepted, $this->scheduleResults($cardId, $action, $platformId), true);
+    }
+
+    /** @return array<int, PlatformDispatch> Platform IDs with an eligible delivery attempt. */
+    public function scheduleResults(int $cardId, string $action, ?int $platformId = null): array
+    {
         $card = $this->eligible($cardId, $action);
         if (!$card) {
-            return false;
+            return [];
         }
 
         $platforms = Platform::active()->where('action', $action)
             ->when($platformId !== null, fn ($q) => $q->whereKey($platformId))->get();
-        $scheduled = false;
+        $results = [];
         foreach ($platforms as $platform) {
             $job = self::JOBS[$platform->type] ?? null;
             if (!$job || !(new PostDelivery($card, $platform))->available()) {
@@ -71,28 +77,36 @@ final class CardDelivery
             $command = (new $job($card, $platform))->onQueue('highest');
             $lock = app(UniqueLock::class);
             if (!$lock->acquire($command)) {
+                $results[$platform->id] = PlatformDispatch::Locked;
                 continue;
             }
+
+            $reason = 'queue_refused';
             try {
-                if (Queue::connection() instanceof \Illuminate\Queue\NullQueue) {
-                    $lock->release($command);
-                    continue;
+                $queue = Queue::connection();
+                $result = $queue instanceof \Illuminate\Queue\NullQueue
+                    ? false : app(Dispatcher::class)->dispatch($command);
+                if ($result !== false) {
+                    if (!$queue instanceof SyncQueue
+                        || PlatformCards::where('card_id', $cardId)->where('platform_id', $platform->id)->exists()) {
+                        $results[$platform->id] = PlatformDispatch::Accepted;
+                        continue;
+                    }
+                    $reason = 'sync_unconfirmed';
                 }
-                $result = app(Dispatcher::class)->dispatch($command);
-                $accepted = Queue::connection() instanceof SyncQueue
-                    ? PlatformCards::where('card_id', $cardId)->where('platform_id', $platform->id)->exists()
-                    : $result !== false;
-                if ($result === false) {
-                    $lock->release($command);
-                }
-                $scheduled = $scheduled || $accepted;
-            } catch (\Throwable) {
-                $lock->release($command);
-                Log::warning('Platform dispatch failed', ['card_id' => $cardId, 'platform_id' => $platform->id]);
+            } catch (\Throwable $e) {
+                // Provider and SQL exception messages may contain credentials or payloads.
+                $reason = $e::class;
             }
+
+            $lock->release($command);
+            $results[$platform->id] = PlatformDispatch::Failed;
+            Log::warning('Platform dispatch failed', [
+                'card_id' => $cardId, 'platform_id' => $platform->id, 'action' => $action, 'reason' => $reason,
+            ]);
         }
 
-        return $scheduled;
+        return $results;
     }
 
     public function history(int $cardId): \Illuminate\Support\Collection

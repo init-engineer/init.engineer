@@ -119,8 +119,8 @@ class ReviewsPublish extends Command
                 ($hour >= $this->doNotDisturbStart || $hour <= $this->doNotDisturbEnd)) ||
                 // 如果開始時間是 23:59 以前
                 ($hour >= $this->doNotDisturbStart && $hour <= $this->doNotDisturbEnd)) {
-                // echo something ...
-                return Command::INVALID;
+                $this->line('勿擾時段，暫緩群眾審核。');
+                return Command::SUCCESS;
             }
         }
 
@@ -132,8 +132,8 @@ class ReviewsPublish extends Command
             $now = Carbon::now()->subMinutes($this->delayMinutes);
 
             if (isset($card) && $now->timestamp <= $card->updated_at->timestamp) {
-                // echo something ...
-                return Command::INVALID;
+                $this->line('尚未超過發布間隔，暫緩群眾審核。');
+                return Command::SUCCESS;
             }
         }
 
